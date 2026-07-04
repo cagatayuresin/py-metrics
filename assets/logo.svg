@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="PyMetrics logo">
+  <title>PyMetrics</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A3263"/>
+      <stop offset="100%" stop-color="#3776AB"/>
+    </linearGradient>
+    <linearGradient id="py" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3776AB"/>
+      <stop offset="100%" stop-color="#FFD43B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- rounded square background -->
+  <rect x="8" y="8" width="224" height="224" rx="40" ry="40" fill="url(#bg)"/>
+
+  <!-- bar-chart pattern representing "metrics" -->
+  <g transform="translate(40, 120)">
+    <rect x="0"  y="40" width="18" height="48" rx="4" fill="#FAB95B" opacity="0.95"/>
+    <rect x="28" y="20" width="18" height="68" rx="4" fill="#FFD43B" opacity="0.95"/>
+    <rect x="56" y="0"  width="18" height="88" rx="4" fill="url(#py)"/>
+    <rect x="84" y="28" width="18" height="60" rx="4" fill="#FFD43B" opacity="0.9"/>
+    <rect x="112" y="52" width="18" height="36" rx="4" fill="#FAB95B" opacity="0.85"/>
+  </g>
+
+  <!-- stylized "Py" mark -->
+  <g transform="translate(58, 56)" fill="#FFD43B">
+    <path d="M24 0h40a24 24 0 0 1 24 24v20a24 24 0 0 1-24 24H40v20H24a12 12 0 0 1-12-12V12A12 12 0 0 1 24 0zm8 20v28h28a8 8 0 0 0 8-8V28a8 8 0 0 0-8-8H32z"/>
+    <circle cx="28" cy="12" r="4" fill="#1A3263"/>
+  </g>
+</svg>

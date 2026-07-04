@@ -1,0 +1,51 @@
+# Web framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sse-starlette==2.2.1
+python-multipart==0.0.20
+
+# Database
+sqlalchemy==2.0.36
+aiosqlite==0.20.0
+
+# Task queue
+celery[redis]==5.4.0
+redis==5.2.1
+flower==2.0.1
+
+# Metrics extraction
+radon==6.0.1
+pydriller==2.6
+pylint==3.3.3
+gitpython==3.1.43
+
+# Utilities
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-dotenv==1.0.1
+
+# Structured logging
+structlog==24.4.0
+
+# Authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.1  # pin: passlib 1.7.4 does not support bcrypt >= 5 (hash length check regression)
+
+# Rate limiting
+slowapi==0.1.9
+
+# S3-compatible storage (MinIO)
+boto3==1.35.0
+
+# Monitoring (optional)
+sentry-sdk[fastapi,celery]==2.19.2
+
+# Database migrations
+alembic==1.14.1
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.24.0
+pytest-cov==5.0.0
+httpx==0.28.1

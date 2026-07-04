@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+title: "PyMetrics: A Python Software Metrics Extraction Platform"
+message: "If you use this software or the datasets it produces, please cite it using the metadata below."
+type: software
+authors:
+  - given-names: "Cagatay"
+    family-names: "Uresin"
+    email: "cagatayuresin@gmail.com"
+    orcid: ""
+repository-code: "https://github.com/cagatayuresin/py-metrics"
+url: "https://github.com/cagatayuresin/py-metrics"
+abstract: >
+  PyMetrics is an open-source, Dockerized full-stack platform that clones public
+  GitHub repositories and extracts 50+ software-metric columns from Python
+  source code across four granularity levels (file, class, function, project
+  summary). It produces reproducible CSV exports and a Kaggle-ready dataset
+  pipeline suitable for software quality research, defect prediction studies,
+  and code-quality benchmarking.
+keywords:
+  - software-metrics
+  - python
+  - defect-prediction
+  - cyclomatic-complexity
+  - halstead
+  - ck-metrics
+  - maintainability-index
+  - static-analysis
+  - ml-dataset
+  - software-engineering-research
+license: MIT
+version: "0.1.0"
+date-released: "2026-04-23"
+preferred-citation:
+  type: software
+  title: "PyMetrics: A Python Software Metrics Extraction Platform"
+  authors:
+    - given-names: "Cagatay"
+      family-names: "Uresin"
+  year: 2026
+  version: "0.1.0"
+  url: "https://github.com/cagatayuresin/py-metrics"

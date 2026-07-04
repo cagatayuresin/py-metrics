@@ -1,0 +1,78 @@
+site_name: PyMetrics
+site_description: Dockerized Python software metrics platform
+site_url: https://cagatayuresin.github.io/py-metrics/
+repo_url: https://github.com/cagatayuresin/py-metrics
+repo_name: cagatayuresin/py-metrics
+edit_uri: edit/main/docs/
+copyright: "Copyright © 2026 Çağatay ÜRESİN"
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.instant
+    - navigation.indexes
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+    - search.suggest
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+  - mermaid2
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - footnotes
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:mermaid2.fence_mermaid_custom
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Install: installation.md
+  - Usage: usage.md
+  - API: api.md
+  - Architecture: architecture.md
+  - Metrics reference: metrics.md
+  - Metrik sözlüğü TR: metrics-tr.md
+  - Dataset: dataset.md
+  - Development: development.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/cagatayuresin/py-metrics
