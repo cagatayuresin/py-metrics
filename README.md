@@ -4,14 +4,14 @@
 
 # PyMetrics
 
-**A research-grade, Dockerized full-stack platform that clones GitHub repositories and extracts 50+ software-metric columns from Python source code.**
+**A self-hosted platform that clones GitHub repositories and extracts Python code metrics.**
 
-Built for software-quality research, defect-prediction ML datasets, and code-health dashboards.
+Built for software-quality research, defect-prediction datasets, and code-health dashboards.
 
 [![CI](https://github.com/cagatayuresin/py-metrics/actions/workflows/ci.yml/badge.svg)](https://github.com/cagatayuresin/py-metrics/actions/workflows/ci.yml)
 [![GHCR](https://github.com/cagatayuresin/py-metrics/actions/workflows/ghcr.yml/badge.svg)](https://github.com/cagatayuresin/py-metrics/actions/workflows/ghcr.yml)
 [![CodeQL](https://github.com/cagatayuresin/py-metrics/actions/workflows/codeql.yml/badge.svg)](https://github.com/cagatayuresin/py-metrics/actions/workflows/codeql.yml)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/quality_gate?project=cagatayuresin_py-metrics)](https://sonarcloud.io/summary/overall?id=cagatayuresin_py-metrics)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=cagatayuresin_py-metrics&metric=alert_status)](https://sonarcloud.io/summary/overall?id=cagatayuresin_py-metrics)
 [![Reliability](https://sonarcloud.io/api/project_badges/measure?project=cagatayuresin_py-metrics&metric=reliability_rating)](https://sonarcloud.io/summary/overall?id=cagatayuresin_py-metrics)
 [![Security](https://sonarcloud.io/api/project_badges/measure?project=cagatayuresin_py-metrics&metric=security_rating)](https://sonarcloud.io/summary/overall?id=cagatayuresin_py-metrics)
 [![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=cagatayuresin_py-metrics&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=cagatayuresin_py-metrics)
@@ -23,8 +23,10 @@ Built for software-quality research, defect-prediction ML datasets, and code-hea
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![ghcr.io](https://img.shields.io/badge/ghcr.io-py--metrics-0db7ed?logo=docker)](https://github.com/cagatayuresin/py-metrics/pkgs/container/py-metrics-backend)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Kaggle dataset](https://img.shields.io/badge/Kaggle-dataset-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics)
+[![Kaggle notebook](https://img.shields.io/badge/Kaggle-notebook-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/code/cagatayuresin/pymetrics-starter-analysis)
 
-[Quick start](#quick-start) · [Dataset pipeline](dataset/README.md) · [Documentation](https://cagatayuresin.github.io/py-metrics/) · [Cite this project](#-citation)
+[Quick start](#quick-start) · [Dataset pipeline](dataset/README.md) · [Kaggle dataset](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics) · [Kaggle notebook](https://www.kaggle.com/code/cagatayuresin/pymetrics-starter-analysis) · [Documentation](https://cagatayuresin.github.io/py-metrics/) · [Cite this project](#-citation)
 
 </div>
 
@@ -57,7 +59,7 @@ Built for software-quality research, defect-prediction ML datasets, and code-hea
 2. **Analyzes** every `.py` file with Radon, Pylint, Ruff, Bandit, and a custom AST walker. Snapshot clones are the default.
 3. **Persists** results in SQLite, optionally mirrors artifacts to S3/MinIO, and streams live progress over SSE.
 4. **Exports** four ML-ready CSVs and a ZIP bundle per analysis.
-5. **Builds** a curated, multi-repo dataset that can be published on Kaggle for research reuse.
+5. **Builds** a curated, multi-repo dataset published on Kaggle: [PyMetrics Python Software Metrics](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics), with a [starter notebook](https://www.kaggle.com/code/cagatayuresin/pymetrics-starter-analysis).
 
 The project targets three audiences:
 
@@ -237,7 +239,12 @@ The release pipeline produces:
 - `pymetrics_v1_summary.csv` — per-project aggregates.
 - [`DATA_DICTIONARY.md`](dataset/DATA_DICTIONARY.md), [`schema.json`](dataset/schema.json), [`PROVENANCE.md`](dataset/PROVENANCE.md), [`LICENSE.md`](dataset/LICENSE.md).
 
-See [dataset/README.md](dataset/README.md) for rebuild commands, schema, provenance, validation, and Kaggle packaging notes.
+The published release is on Kaggle:
+
+- Dataset: [PyMetrics Python Software Metrics](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics)
+- Starter notebook: [PyMetrics starter analysis](https://www.kaggle.com/code/cagatayuresin/pymetrics-starter-analysis)
+
+See [dataset/README.md](dataset/README.md) for rebuild commands, schema, provenance, validation, and packaging notes.
 
 ## 💡 Use cases
 
@@ -314,7 +321,7 @@ Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md). Do *
 
 ## 📚 Citation
 
-If you use PyMetrics or the Kaggle dataset in academic work, please cite:
+If you use PyMetrics or the [Kaggle dataset](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics) in academic work, please cite:
 
 ```bibtex
 @software{uresin_pymetrics_2026,
@@ -331,4 +338,4 @@ See [CITATION.cff](CITATION.cff) for machine-readable citation metadata (GitHub 
 
 ## License
 
-Code is licensed under the [MIT License](LICENSE). The Kaggle dataset is released under [CC BY 4.0](dataset/LICENSE.md). See per-repo licenses in [dataset/PROVENANCE.md](dataset/PROVENANCE.md).
+Code is licensed under the [MIT License](LICENSE). The [Kaggle dataset](https://www.kaggle.com/datasets/cagatayuresin/pymetrics-python-software-metrics) is released under [CC BY 4.0](dataset/LICENSE.md). See per-repo licenses in [dataset/PROVENANCE.md](dataset/PROVENANCE.md).
