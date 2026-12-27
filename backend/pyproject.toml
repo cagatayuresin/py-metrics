@@ -16,7 +16,7 @@ filterwarnings = [
   "ignore::DeprecationWarning:passlib.*",
   "ignore::DeprecationWarning:pydantic.*",
   "ignore::DeprecationWarning:celery.*",
-  "ignore::DeprecationWarning:jose.*",
+  "ignore::DeprecationWarning:jwt.*",
 ]
 
 [tool.black]
