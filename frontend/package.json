@@ -11,7 +11,7 @@
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^6.30.6",
     "recharts": "^2.14.1",
     "@tanstack/react-table": "^8.20.6",
     "@tabler/icons-react": "^3.24.0",
