@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install linters
-        run: pip install --only-binary :all: --require-hashes -r .github/requirements-quality.lock
+        run: pip install --only-binary ':all:' --require-hashes -r .github/requirements-quality.lock
       - name: Ruff lint
         run: ruff check backend
       - name: Ruff format
@@ -35,7 +35,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.lock
       - name: Install backend dependencies
-        run: pip install --only-binary :all: --require-hashes -r backend/requirements.lock
+        run: pip install --only-binary ':all:' --require-hashes -r backend/requirements.lock
       - name: Run backend tests
         working-directory: backend
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80

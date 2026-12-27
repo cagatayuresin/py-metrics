@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install MkDocs
-        run: pip install --only-binary :all: --require-hashes -r .github/requirements-pages.lock
+        run: pip install --only-binary ':all:' --require-hashes -r .github/requirements-pages.lock
       - name: Build site
         run: mkdocs build --strict
       - uses: actions/upload-pages-artifact@v3

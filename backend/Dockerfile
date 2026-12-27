@@ -13,7 +13,7 @@ ENV PIP_NO_CACHE_DIR=1 \
 WORKDIR /build
 
 COPY requirements.lock .
-RUN pip install --no-cache-dir --only-binary :all: --require-hashes --prefix=/install -r requirements.lock
+RUN pip install --no-cache-dir --only-binary ':all:' --require-hashes --prefix=/install -r requirements.lock
 
 
 # ---- Stage 2: runtime ---------------------------------------------------
