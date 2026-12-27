@@ -14,7 +14,7 @@
     "react-router-dom": "^7.18.8",
     "recharts": "^2.14.1",
     "@tanstack/react-table": "^8.20.6",
-    "@tabler/icons-react": "^3.24.0",
+    "@tabler/icons-react": "^3.62.0",
     "axios": "^1.23.0",
     "bulma": "^1.0.2",
     "html2canvas": "^1.4.1",
