@@ -38,7 +38,7 @@ export default function Compare() {
       }
     }
 
-    loadCompletedAnalyses()
+    void loadCompletedAnalyses()
     return () => { cancelled = true }
   }, [])
 

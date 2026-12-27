@@ -141,7 +141,7 @@ export default function AnalysisDetail() {
         setLoading(false)
       }
     }
-    fetchBase()
+    void fetchBase()
   }, [id])
 
   const fetchTable = useCallback(async () => {
@@ -191,7 +191,7 @@ export default function AnalysisDetail() {
         if (!cancelled) setInsightsLoading(false)
       }
     }
-    fetchAll()
+    void fetchAll()
     return () => { cancelled = true }
   }, [activeTab, loading, id, analysis, insightsData.length])
 
@@ -358,28 +358,28 @@ export default function AnalysisDetail() {
       <div className="tabs" style={{ marginBottom: '1rem' }}>
         <ul>
           <li className={activeTab === 'files' ? 'is-active' : ''}>
-            <a onClick={() => handleTabChange('files')}>
+            <button type="button" onClick={() => handleTabChange('files')}>
               <span className="icon"><IconFile size={16} /></span>
               <span>Files ({analysis.total_files})</span>
-            </a>
+            </button>
           </li>
           <li className={activeTab === 'classes' ? 'is-active' : ''}>
-            <a onClick={() => handleTabChange('classes')}>
+            <button type="button" onClick={() => handleTabChange('classes')}>
               <span className="icon"><IconCode size={16} /></span>
               <span>Classes ({analysis.total_classes})</span>
-            </a>
+            </button>
           </li>
           <li className={activeTab === 'functions' ? 'is-active' : ''}>
-            <a onClick={() => handleTabChange('functions')}>
+            <button type="button" onClick={() => handleTabChange('functions')}>
               <span className="icon"><IconFunction size={16} /></span>
               <span>Functions ({analysis.total_functions})</span>
-            </a>
+            </button>
           </li>
           <li className={activeTab === 'insights' ? 'is-active' : ''}>
-            <a onClick={() => handleTabChange('insights')}>
+            <button type="button" onClick={() => handleTabChange('insights')}>
               <span className="icon"><IconBulb size={16} /></span>
               <span>Insights</span>
-            </a>
+            </button>
           </li>
         </ul>
       </div>

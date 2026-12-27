@@ -55,8 +55,8 @@ export default function Layout() {
         if (!cancelled) setActiveCount(0)
       }
     }
-    poll()
-    const interval = setInterval(poll, 5000)
+    void poll()
+    const interval = setInterval(() => { void poll() }, 5000)
     return () => {
       cancelled = true
       clearInterval(interval)
@@ -84,9 +84,11 @@ export default function Layout() {
         {sidebarOpen ? <IconX size={20} /> : <IconMenu2 size={20} />}
       </button>
 
-      <div
+      <button
+        type="button"
         className={`sidebar-overlay ${sidebarOpen ? 'is-active' : ''}`}
         onClick={closeSidebar}
+        aria-label="Close navigation menu"
       />
 
       <aside className={`app-sidebar ${sidebarOpen ? 'is-open' : ''}`}>

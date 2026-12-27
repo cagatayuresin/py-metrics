@@ -112,16 +112,16 @@ export default function Home() {
       <div className="tabs is-toggle is-fullwidth" style={{ maxWidth: '650px', marginBottom: '1rem' }}>
         <ul>
           <li className={tab === 'single' ? 'is-active' : ''}>
-            <a onClick={() => { setTab('single'); setAnalysisId(null); setError(''); setSuccess('')}}>
+            <button type="button" onClick={() => { setTab('single'); setAnalysisId(null); setError(''); setSuccess('')}}>
               <span className="icon"><IconFileCode size={16} /></span>
               <span>Single Target</span>
-            </a>
+            </button>
           </li>
           <li className={tab === 'batch' ? 'is-active' : ''}>
-            <a onClick={() => { setTab('batch'); setAnalysisId(null); setError(''); setSuccess('') }}>
+            <button type="button" onClick={() => { setTab('batch'); setAnalysisId(null); setError(''); setSuccess('') }}>
               <span className="icon"><IconListDetails size={16} /></span>
               <span>Batch Queue</span>
-            </a>
+            </button>
           </li>
         </ul>
       </div>

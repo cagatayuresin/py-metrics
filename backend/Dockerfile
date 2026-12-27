@@ -12,8 +12,8 @@ ENV PIP_NO_CACHE_DIR=1 \
 
 WORKDIR /build
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes --prefix=/install -r requirements.lock
 
 
 # ---- Stage 2: runtime ---------------------------------------------------
@@ -55,7 +55,9 @@ RUN groupadd --system --gid 1000 app \
 COPY --from=builder /install /install
 
 WORKDIR /app
-COPY --chown=app:app . .
+COPY --chown=app:app alembic.ini .
+COPY --chown=app:app alembic ./alembic
+COPY --chown=app:app app ./app
 
 # Runtime data directories
 RUN mkdir -p /data/repos /data/outputs /data/db \

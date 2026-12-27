@@ -24,8 +24,8 @@ export default function Processes() {
       }
     }
 
-    fetchActive()
-    const interval = setInterval(fetchActive, 4000)
+    void fetchActive()
+    const interval = setInterval(() => { void fetchActive() }, 4000)
     return () => {
       cancelled = true
       clearInterval(interval)

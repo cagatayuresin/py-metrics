@@ -47,8 +47,8 @@ export default function ProcessWatcher() {
       }
     }
 
-    poll()
-    const interval = setInterval(poll, 5000)
+    void poll()
+    const interval = setInterval(() => { void poll() }, 5000)
     return () => {
       cancelled = true
       clearInterval(interval)

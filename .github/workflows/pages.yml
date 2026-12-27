@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -23,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install MkDocs
-        run: pip install mkdocs-material mkdocs-mermaid2-plugin
+        run: pip install --only-binary :all: --require-hashes -r .github/requirements-pages.lock
       - name: Build site
         run: mkdocs build --strict
       - uses: actions/upload-pages-artifact@v3
@@ -33,6 +31,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
