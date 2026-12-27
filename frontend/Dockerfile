@@ -18,7 +18,7 @@ RUN npm run build
 
 
 # ---- Stage 2: runtime --------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 ARG VERSION=1.1.0
 ARG VCS_REF
