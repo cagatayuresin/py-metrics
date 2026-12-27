@@ -20,7 +20,7 @@ RUN npm run build
 # ---- Stage 2: runtime --------------------------------------------------
 FROM nginx:1.27-alpine AS runtime
 
-ARG VERSION=0.1.0
+ARG VERSION=1.1.0
 ARG VCS_REF
 ARG BUILD_DATE
 

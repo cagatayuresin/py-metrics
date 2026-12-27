@@ -2,7 +2,7 @@
 
 PyMetrics exports four CSV-ready tables: file, class, function, and summary. The UI uses the same metric dictionary as this page: every `i` icon in the dashboard opens the detailed reference view in a new tab and highlights the selected metric.
 
-For the dataset release contract, see [`dataset/schema.json`](../dataset/schema.json) and [`dataset/DATA_DICTIONARY.md`](../dataset/DATA_DICTIONARY.md).
+For the dataset release contract, see [`dataset/schema.json`](https://github.com/cagatayuresin/py-metrics/blob/main/dataset/schema.json) and [`dataset/DATA_DICTIONARY.md`](https://github.com/cagatayuresin/py-metrics/blob/main/dataset/DATA_DICTIONARY.md).
 
 ## How to read metrics
 
@@ -10,7 +10,7 @@ Metrics are signals, not verdicts. A high value should usually answer "where sho
 
 - **Size + complexity:** large files with high `cc_max` are usually more review-heavy than large data/config modules.
 - **Complexity + comments:** complex modules with low `comments_ratio` may need explanation before refactoring.
-- **CK + churn:** classes with high `wmc`, `cbo`, or `lcom` and frequent `revisions` are strong refactoring candidates.
+- **CK + lint:** classes with high `wmc`, `cbo`, or `lcom` and weak Pylint or Bandit results are strong review candidates.
 - **Pylint + structural metrics:** lint errors tell a different story than maintainability scores; together they separate style issues from risky logic.
 
 ## File-Level Metrics
@@ -21,9 +21,10 @@ Metrics are signals, not verdicts. A high value should usually answer "where sho
 | Cyclomatic complexity | `cc_mean`, `cc_max`, `cc_min`, `cc_sum`, `cc_rank`, `num_functions`, `num_classes`, `num_methods` | Radon CC | Branching/test effort and risky functions/files. |
 | Maintainability | `mi_score`, `mi_rank` | Radon MI | High-level maintainability triage; higher is better. |
 | Halstead | `h1`, `h2`, `n1`, `n2`, `vocabulary`, `length`, `calculated_length`, `volume`, `difficulty`, `effort`, `time`, `bugs_halstead` | Radon Halstead | Cognitive-load and information-content signals. |
-| Git history | `age_days`, `revisions`, `authors`, `avg_loc_added`, `avg_loc_deleted` | PyDriller | Change pressure, ownership breadth, churn hotspots. |
 | Pylint | `pylint_score`, `pylint_errors`, `pylint_warnings`, `pylint_conventions`, `pylint_refactors` | Pylint | Lint quality, likely mistakes, style/refactor suggestions. |
-| Imports | `imports_count`, `stdlib_imports`, `third_party_imports`, `internal_imports`, `fan_out` | Custom AST import classifier | Dependency footprint and coupling surface. |
+| Ruff | `ruff_issues`, `ruff_errors`, `ruff_warnings` | Ruff | Fast lint findings and error-like (`E`/`F`) counts. |
+| Bandit | `bandit_issues`, `bandit_high`, `bandit_medium`, `bandit_low` | Bandit | Security findings by severity. |
+| Imports | `imports_count`, `stdlib_imports`, `third_party_imports`, `internal_imports`, `fan_out`, `fan_in` | Custom AST import classifier | Dependency footprint and coupling surface. |
 
 ## Cyclomatic Complexity
 
@@ -42,7 +43,7 @@ References: [McCabe 1976](https://doi.org/10.1109/TSE.1976.233837), [Radon docum
 Maintainability Index combines size, cyclomatic complexity, Halstead volume, and comment signal into a composite score. It is useful as a dashboard KPI because it compresses several dimensions into one number, but it should not replace the underlying metrics.
 
 - `mi_score`: maintainability score, typically read as higher is better.
-- `mi_rank`: coarse grade derived from the score.
+- `mi_rank`: coarse grade derived from the score (`A` ≥ 20, `B` ≥ 10, otherwise `C`).
 
 Use it as a triage entry point, then inspect `cc_*`, `volume`, `loc`, and comments to understand why a file scored poorly.
 
@@ -88,36 +89,24 @@ The Chidamber-Kemerer metric suite became a standard object-oriented metric fami
 
 Reference: [Chidamber & Kemerer 1994](https://doi.org/10.1109/32.295895).
 
-## Git Process Metrics
+## Pylint, Ruff, Bandit, and Dependency Metrics
 
-Static code metrics describe what the code looks like now. Process metrics describe how turbulent it has been. PyMetrics populates these only when `CLONE_SHALLOW=false`, because shallow clones do not contain enough history.
-
-| Column | Meaning |
-| --- | --- |
-| `age_days` | Days since the file first appeared in history. |
-| `revisions` | Commits that touched the file. |
-| `authors` | Distinct author count, not exported identities. |
-| `avg_loc_added`, `avg_loc_deleted` | Average churn per file-touching commit. |
-
-Use these with structural metrics. A high-complexity file that changes often is usually more urgent than a high-complexity file that has been stable for years.
-
-Reference: [PyDriller documentation](https://pydriller.readthedocs.io/).
-
-## Pylint and Dependency Metrics
-
-Pylint metrics capture lint quality and likely correctness/style issues. Dependency metrics come from Python's AST and classify imports as standard library, third-party, or internal.
+Pylint and Ruff capture lint quality. Bandit records security findings. Dependency metrics come from Python's AST and classify imports as standard library, third-party, or internal.
 
 | Column | Meaning |
 | --- | --- |
 | `pylint_score` | Pylint aggregate score from 0 to 10. |
 | `pylint_errors`, `pylint_warnings`, `pylint_conventions`, `pylint_refactors` | Pylint message counts by category. |
+| `ruff_issues`, `ruff_errors`, `ruff_warnings` | Ruff finding counts. |
+| `bandit_issues`, `bandit_high`, `bandit_medium`, `bandit_low` | Bandit severity counts. |
 | `imports_count` | Total imports discovered in a file. |
 | `stdlib_imports`, `third_party_imports`, `internal_imports` | Import classification. |
 | `fan_out` | Number of distinct imported modules. |
+| `fan_in` | Number of analyzed files that import this module. |
 
-Use lint and dependency metrics as context: high `fan_out` can mean orchestration code, integration code, or excessive coupling, and the difference matters.
+Use lint, security, and dependency metrics as context: high `fan_out` can mean orchestration code, integration code, or excessive coupling, and the difference matters.
 
-References: [Pylint documentation](https://pylint.readthedocs.io/), [Python `ast` module](https://docs.python.org/3/library/ast.html).
+References: [Pylint documentation](https://pylint.readthedocs.io/), [Ruff documentation](https://docs.astral.sh/ruff/), [Bandit documentation](https://bandit.readthedocs.io/), [Python `ast` module](https://docs.python.org/3/library/ast.html).
 
 ## Summary Metrics
 
@@ -126,11 +115,14 @@ The summary endpoint and `metrics_summary.csv` provide repo-level aggregates:
 - Counts: `total_files`, `total_classes`, `total_functions`
 - Size and complexity averages: `avg_loc`, `avg_sloc`, `avg_lloc`, `avg_cc_mean`, `max_cc_max`, `avg_mi_score`
 - Halstead / Pylint aggregates: `avg_halstead_volume`, `avg_halstead_effort`, `avg_pylint_score`, `total_pylint_errors`
-- Class and history aggregates: `avg_wmc`, `avg_dit`, `avg_cbo`, `avg_rfc`, `avg_lcom`, `avg_revisions`, `avg_authors`
+- Quality aggregates: `avg_ruff_issues`, `total_ruff_issues`, `total_bandit_issues`, `total_bandit_high`, `maintainability_score`
+- Dependency aggregates: `avg_fan_in`, `avg_fan_out`, `declared_dependencies`, `dependency_manifest`, `dependency_audit_status`, `dependency_vuln_count`
+- Class aggregates: `avg_wmc`, `avg_dit`, `avg_cbo`, `avg_rfc`, `avg_lcom`
 
 ## Operational Trade-Offs
 
-- `CLONE_SHALLOW=true` is the default for fast public demos; set it to `false` when git-history metrics matter.
-- `PYLINT_ENABLED=false` substantially speeds up large analyses and leaves only `pylint_*` columns empty.
+- `CLONE_SHALLOW=true` is the default. The analyzer fetches a snapshot, including pinned commit SHAs.
+- `PYLINT_ENABLED=false`, `RUFF_ENABLED=false`, and `BANDIT_ENABLED=false` skip those scanners independently.
+- `PIP_AUDIT_ENABLED=false` is the default because vulnerability lookup needs network access. Declared dependency counts are still recorded when a manifest exists.
 - `SKIP_TEST_FILES=true` excludes test files from research tables. Set it to `false` when comparing product code and test suites together.
-- `MAX_REPO_SIZE_MB`, `MAX_FILE_COUNT`, `ANALYSIS_TIMEOUT_SEC`, and `PYLINT_TIMEOUT_SEC` are the main performance and safety controls for public deployments.
+- `MAX_REPO_SIZE_MB`, `MAX_FILE_COUNT`, `ANALYSIS_TIMEOUT_SEC`, and the per-tool timeouts are the main performance and safety controls.

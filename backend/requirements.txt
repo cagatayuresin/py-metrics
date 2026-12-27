@@ -7,16 +7,20 @@ python-multipart==0.0.20
 # Database
 sqlalchemy==2.0.36
 aiosqlite==0.20.0
+greenlet==3.1.1
 
 # Task queue
 celery[redis]==5.4.0
+kombu==5.4.2
 redis==5.2.1
 flower==2.0.1
 
 # Metrics extraction
 radon==6.0.1
-pydriller==2.6
 pylint==3.3.3
+ruff==0.8.4
+bandit==1.8.0
+pip-audit==2.7.3
 gitpython==3.1.43
 
 # Utilities

@@ -1,10 +1,11 @@
 """
 Custom middleware for request logging and monitoring.
 """
+
+import contextvars
+import logging
 import time
 import uuid
-import logging
-import contextvars
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -13,9 +14,7 @@ logger = logging.getLogger("app.requests")
 
 # Propagates the per-request identifier into downstream loggers (services,
 # tasks) via the `RequestIdLogFilter` attached in `app.main`.
-request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "request_id", default="-"
-)
+request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 
 
 class RequestIdLogFilter(logging.Filter):
@@ -43,9 +42,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
             path = request.url.path
             is_quiet = (
-                path in ("/api/health",)
-                or path.startswith("/docs")
-                or path.startswith("/redoc")
+                path in ("/api/health",) or path.startswith("/docs") or path.startswith("/redoc")
             )
             if not is_quiet:
                 logger.info(

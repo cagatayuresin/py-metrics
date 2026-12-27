@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # ---- Stage 2: runtime ---------------------------------------------------
 FROM python:3.11-slim AS runtime
 
-ARG VERSION=0.1.0
+ARG VERSION=1.1.0
 ARG VCS_REF
 ARG BUILD_DATE
 
@@ -41,7 +41,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/install/bin:${PATH}" \
     PYTHONPATH="/install/lib/python3.11/site-packages"
 
-# OS deps: git is required by GitPython/PyDriller; curl by the HEALTHCHECK.
+# OS deps: git is required by GitPython; curl by the HEALTHCHECK.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git curl \
     && rm -rf /var/lib/apt/lists/*

@@ -1,18 +1,22 @@
 """
 Analysis router — CRUD operations and SSE progress streaming.
 """
-import json
+
 import asyncio
+import json
 import logging
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, delete, case
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
+from app.config import get_settings
 from app.database import get_db
-from app.models.db_models import Analysis, FileMetric, ClassMetric, FunctionMetric, AnalysisLog
+from app.dependencies import get_current_user
+from app.models.db_models import Analysis, AnalysisLog, ClassMetric, FileMetric, FunctionMetric
+from app.rate_limit import limiter
 from app.schemas.schemas import (
     ActiveAnalysesResponse,
     AnalysisBatchCreate,
@@ -23,11 +27,8 @@ from app.schemas.schemas import (
     LogEntry,
     normalize_github_url,
 )
-from app.config import get_settings
-from app.tasks.analysis_task import run_analysis
-from app.dependencies import get_current_user
-from app.rate_limit import limiter
 from app.services.artifact_paths import output_dir_candidates
+from app.tasks.analysis_task import run_analysis
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analyses", tags=["analyses"])
@@ -126,7 +127,9 @@ async def create_batch_analysis(
     for analysis_id in analysis_ids:
         run_analysis.delay(analysis_id)
 
-    logger.info("Batch dispatched %s analyses; rejected %s.", len(analyses), len(rejected_repositories))
+    logger.info(
+        "Batch dispatched %s analyses; rejected %s.", len(analyses), len(rejected_repositories)
+    )
 
     return AnalysisBatchResponse(
         analyses=[AnalysisResponse.model_validate(analysis) for analysis in analyses],
@@ -142,14 +145,29 @@ async def list_analyses(
     limit: int = Query(50, ge=1, le=200),
     status: str | None = Query(
         None,
-        pattern="^(pending|cloning|discovering|building_registry|analyzing|git_analysis|generating|done|failed)$",
+        pattern="^(pending|cloning|discovering|building_registry|analyzing|git_analysis|generating|done|failed|active)$",
+    ),
+    q: str | None = Query(
+        None, max_length=200, description="Search repo name, URL, branch, or tag."
     ),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all analyses with pagination."""
+    """List all analyses with pagination, optional status filter, and text search."""
     filters = []
-    if status:
+    if status == "active":
+        filters.append(Analysis.status.notin_(("done", "failed")))
+    elif status:
         filters.append(Analysis.status == status)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        filters.append(
+            or_(
+                Analysis.repo_name.ilike(like),
+                Analysis.repo_url.ilike(like),
+                Analysis.branch.ilike(like),
+                Analysis.tag.ilike(like),
+            )
+        )
 
     # Count
     count_result = await db.execute(select(func.count(Analysis.id)).where(*filters))
@@ -170,7 +188,7 @@ async def list_analyses(
 
 @router.get("/active-progress", response_model=ActiveAnalysesResponse)
 async def list_active_progress(
-    limit: int = Query(5, ge=1, le=20),
+    limit: int = Query(5, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
     """Return active analyses and their latest cached progress in one pollable response."""
@@ -197,12 +215,14 @@ async def list_active_progress(
             r = aioredis.from_url(get_settings().celery_broker_url, decode_responses=True)
             keys = [f"analysis:{analysis.id}:progress" for analysis in analyses]
             values = await r.mget(keys)
-            for analysis, value in zip(analyses, values):
+            for analysis, value in zip(analyses, values, strict=False):
                 if value:
                     try:
                         progress_by_id[analysis.id] = json.loads(value)
                     except json.JSONDecodeError:
-                        logger.debug("Invalid cached progress payload for analysis %s.", analysis.id)
+                        logger.debug(
+                            "Invalid cached progress payload for analysis %s.", analysis.id
+                        )
         except Exception as exc:
             logger.debug("Could not fetch cached progress from Redis: %s", exc)
         finally:
@@ -268,13 +288,15 @@ async def delete_analysis(
     await db.execute(delete(ClassMetric).where(ClassMetric.analysis_id == analysis_id))
     await db.execute(delete(FunctionMetric).where(FunctionMetric.analysis_id == analysis_id))
     await db.execute(delete(AnalysisLog).where(AnalysisLog.analysis_id == analysis_id))
-    
+
     # Finally delete the main analysis record
     await db.execute(delete(Analysis).where(Analysis.id == analysis_id))
     await db.commit()
 
     # Clean up CSV files on disk
-    import os, shutil
+    import os
+    import shutil
+
     settings = get_settings()
     if analysis:
         for output_dir in output_dir_candidates(settings.outputs_dir, analysis):
@@ -283,6 +305,7 @@ async def delete_analysis(
 
     # Clean up S3 objects if configured
     from app.services import storage_service
+
     if analysis and storage_service.is_s3_enabled():
         storage_service.delete_analysis_outputs(analysis)
 
@@ -327,7 +350,7 @@ async def get_analysis_logs(
         .order_by(AnalysisLog.timestamp.asc())
     )
     logs = result.scalars().all()
-    return [LogEntry.model_validate(l) for l in logs]
+    return [LogEntry.model_validate(entry) for entry in logs]
 
 
 @router.get("/{analysis_id}/stream")

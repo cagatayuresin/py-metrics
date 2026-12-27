@@ -2,9 +2,9 @@
 Custom AST-based Object-Oriented metrics extractor.
 Two-pass walker for computing CK metrics suite at class level.
 """
+
 import ast
 import logging
-from typing import Optional
 from collections import defaultdict
 
 logger = logging.getLogger(__name__)
@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 class ClassInfo:
     """Holds information about a single class gathered during Pass 1."""
+
     def __init__(self, name: str, file_path: str, node: ast.ClassDef):
         self.name = name
         self.file_path = file_path
@@ -42,12 +43,16 @@ class ClassInfo:
                     if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
                         if target.value.id == "self":
                             self.instance_fields.add(target.attr)
-                        elif target.value.id == node.name or isinstance(target.value, ast.Name) and target.value.id != "self":
+                        elif (
+                            target.value.id == node.name
+                            or isinstance(target.value, ast.Name)
+                            and target.value.id != "self"
+                        ):
                             pass  # could be class-level, handled below
 
         # Direct children
         for item in node.body:
-            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef):
                 self.methods.append(item)
                 # Check for @staticmethod
                 for decorator in item.decorator_list:
@@ -65,9 +70,12 @@ class ClassInfo:
         self.instance_fields = set()
         for method in self.methods:
             for child in ast.walk(method):
-                if isinstance(child, ast.Attribute) and isinstance(child.value, ast.Name):
-                    if child.value.id == "self":
-                        self.instance_fields.add(child.attr)
+                if (
+                    isinstance(child, ast.Attribute)
+                    and isinstance(child.value, ast.Name)
+                    and child.value.id == "self"
+                ):
+                    self.instance_fields.add(child.attr)
 
 
 class ProjectClassRegistry:
@@ -75,6 +83,7 @@ class ProjectClassRegistry:
     Pass 1: Build project-wide class registry.
     Maps class names to ClassInfo, tracks inheritance.
     """
+
     def __init__(self):
         self.classes: dict[str, ClassInfo] = {}
         self.children: dict[str, list[str]] = defaultdict(list)
@@ -135,9 +144,13 @@ def _compute_cbo(class_info: ClassInfo, registry: ProjectClassRegistry) -> int:
             if isinstance(node, ast.Name) and node.id in known_names and node.id != class_info.name:
                 referenced_classes.add(node.id)
             # Attribute access: module.ClassName
-            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-                if node.attr in known_names and node.attr != class_info.name:
-                    referenced_classes.add(node.attr)
+            elif (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.attr in known_names
+                and node.attr != class_info.name
+            ):
+                referenced_classes.add(node.attr)
 
     return len(referenced_classes)
 
@@ -184,10 +197,14 @@ def _compute_lcom(class_info: ClassInfo) -> float:
         count = 0
         for method in methods:
             for node in ast.walk(method):
-                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-                    if node.value.id == "self" and node.attr == field:
-                        count += 1
-                        break
+                if (
+                    isinstance(node, ast.Attribute)
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id == "self"
+                    and node.attr == field
+                ):
+                    count += 1
+                    break
         field_method_count[field] = count
 
     sum_mu = sum(field_method_count.values())
@@ -224,7 +241,7 @@ def compute_class_metrics(
     class_name: str,
     registry: ProjectClassRegistry,
     cc_per_method: dict[str, int] = None,
-) -> Optional[dict]:
+) -> dict | None:
     """
     Pass 2: Compute all OO metrics for a single class.
     cc_per_method: dict mapping method_name -> CC value (from radon)
@@ -307,7 +324,4 @@ def build_registry(file_sources: dict[str, str]) -> ProjectClassRegistry:
 
 def get_classes_in_file(file_path: str, registry: ProjectClassRegistry) -> list[str]:
     """Get list of class names defined in a specific file."""
-    return [
-        name for name, info in registry.classes.items()
-        if info.file_path == file_path
-    ]
+    return [name for name, info in registry.classes.items() if info.file_path == file_path]

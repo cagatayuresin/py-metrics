@@ -1,12 +1,12 @@
 # Installation
 
-PyMetrics ships as a Docker Compose stack with six services: backend (FastAPI), worker (Celery), flower, frontend (nginx), redis, and minio. A one-shot `data-init` container normalizes bind-mount permissions on Windows/macOS hosts, and `minio-init` creates the object-storage bucket before the worker comes up.
+PyMetrics ships as a Docker Compose stack. The default profile starts backend (FastAPI), worker (Celery), frontend (nginx), and Redis. Flower and MinIO are optional and start with `--profile full`. A one-shot `data-init` container normalizes bind-mount permissions.
 
 ## Prerequisites
 
 - Docker 24+ with Compose V2.
-- Roughly 3 GB free disk for images and 1 GB for analysis data.
-- Ports `3000`, `5555`, `6379`, `8000`, `9000`, `9001` free on the host.
+- Roughly 3 GB free disk for images and extra space for analysis data.
+- Ports `3000` and `8000` free on the host. The `full` profile also uses `5555`, `9000`, and `9001`.
 
 ## Quick start
 
@@ -14,15 +14,42 @@ PyMetrics ships as a Docker Compose stack with six services: backend (FastAPI), 
 git clone https://github.com/cagatayuresin/py-metrics.git
 cd py-metrics
 cp .env.example .env
-docker compose up -d
+docker compose up -d --build
 ```
 
-Wait until `docker compose ps` shows every service as `healthy`. Then open:
+To run the published GHCR images instead of building locally:
+
+```bash
+cp .env.example .env
+docker compose pull
+docker compose up -d --no-build
+```
+
+`PYMETRICS_VERSION` must match a published tag such as `1.1.0` or `latest`. Images appear on GHCR after a `v*.*.*` release tag is pushed.
+
+Wait until `docker compose ps` shows the default services as `healthy`. Then open:
 
 - **http://localhost:3000** — React UI
 - **http://localhost:8000/docs** — Swagger (FastAPI)
-- **http://localhost:5555** — Flower (Celery dashboard)
-- **http://localhost:9001** — MinIO console (`minioadmin` / `minioadmin`)
+
+Optional dashboards:
+
+```bash
+docker compose --profile full up -d --build
+```
+
+- **http://localhost:5555** — Flower
+- **http://localhost:9001** — MinIO console
+
+## Raspberry Pi notes
+
+The checked-in `.env.example` is conservative for a Pi overnight run:
+
+- two concurrent analyses
+- two file-processing threads per analysis
+- snapshot clones
+- a longer analysis timeout
+- Redis kept off the host network
 
 ## Environment variables
 
@@ -30,32 +57,14 @@ The most relevant knobs (full list in [.env.example](https://github.com/cagatayu
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `CLONE_SHALLOW` | `true` | `git clone --depth 1`. Fast, but leaves git-history metric columns empty. |
-| `CLONE_DEPTH` | `1` | Depth passed to shallow clone. |
-| `PYLINT_ENABLED` | `true` | Toggle Pylint subprocess. Off cuts analysis time roughly in half. |
-| `MAX_REPO_SIZE_MB` | `500` | Reject larger repositories up front. |
+| `CLONE_SHALLOW` | `true` | Fetch a snapshot only. |
+| `CLONE_DEPTH` | `1` | Depth passed to shallow clone or SHA fetch. |
+| `PYLINT_ENABLED` | `true` | Toggle Pylint. |
+| `RUFF_ENABLED` | `true` | Toggle Ruff. |
+| `BANDIT_ENABLED` | `true` | Toggle Bandit. |
+| `PIP_AUDIT_ENABLED` | `false` | Optional dependency vulnerability audit. |
+| `MAX_REPO_SIZE_MB` | `500` | Reject larger repositories before and after clone. |
 | `MAX_FILE_COUNT` | `5000` | Hard cap on Python files analyzed per repo. |
+| `ANALYSIS_TIMEOUT_SEC` | `3600` | Per-analysis timeout. |
 | `AUTH_ENABLED` | `false` | When `true`, `SECRET_KEY` must be set to a real secret. |
-| `S3_ENDPOINT_URL` | `http://minio:9000` | Object storage endpoint for ZIP/CSV artifacts. |
-
-## Production notes
-
-- Override `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` and `S3_ACCESS_KEY` / `S3_SECRET_KEY`.
-- Set `ENVIRONMENT=production`, rotate `SECRET_KEY`, and pin `CORS_ORIGINS` to the actual origins.
-- Switch `LOG_FORMAT=json` for structured logs that your aggregator can ingest.
-- Use a reverse proxy (traefik/caddy) in front of `frontend` and `backend`; the compose file binds on `0.0.0.0` for local convenience only.
-
-## Development workflow
-
-```bash
-# Backend tests
-docker compose run --rm --no-deps backend pytest
-
-# Rebuild frontend production image
-docker compose build frontend
-
-# Follow runtime logs
-docker compose logs -f backend worker frontend
-```
-
-Host virtualenvs and host `node_modules` are not required for normal project verification. The Compose stack is the reference environment.
+| `S3_ENDPOINT_URL` | empty | Optional object storage endpoint. |

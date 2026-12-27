@@ -1,7 +1,9 @@
 """
 Tests for the auth API endpoints (register, login, me).
 """
+
 import os
+
 import pytest
 from httpx import AsyncClient
 
@@ -31,11 +33,14 @@ def _enable_auth():
 
 class TestAuthRegister:
     async def test_register_success(self, client: AsyncClient):
-        response = await client.post("/api/auth/register", json={
-            "email": "test@example.com",
-            "password": "secret123",
-            "full_name": "Test User",
-        })
+        response = await client.post(
+            "/api/auth/register",
+            json={
+                "email": "test@example.com",
+                "password": "secret123",
+                "full_name": "Test User",
+            },
+        )
         assert response.status_code == 201
         data = response.json()
         assert data["email"] == "test@example.com"
@@ -43,71 +48,101 @@ class TestAuthRegister:
         assert "hashed_password" not in data
 
     async def test_register_duplicate_email(self, client: AsyncClient):
-        await client.post("/api/auth/register", json={
-            "email": "dup@example.com",
-            "password": "secret123",
-        })
-        response = await client.post("/api/auth/register", json={
-            "email": "dup@example.com",
-            "password": "secret456",
-        })
+        await client.post(
+            "/api/auth/register",
+            json={
+                "email": "dup@example.com",
+                "password": "secret123",
+            },
+        )
+        response = await client.post(
+            "/api/auth/register",
+            json={
+                "email": "dup@example.com",
+                "password": "secret456",
+            },
+        )
         assert response.status_code == 409
 
     async def test_register_short_password(self, client: AsyncClient):
-        response = await client.post("/api/auth/register", json={
-            "email": "short@example.com",
-            "password": "123",
-        })
+        response = await client.post(
+            "/api/auth/register",
+            json={
+                "email": "short@example.com",
+                "password": "123",
+            },
+        )
         assert response.status_code == 422
 
 
 class TestAuthLogin:
     async def test_login_success(self, client: AsyncClient):
         # Register first
-        await client.post("/api/auth/register", json={
-            "email": "login@example.com",
-            "password": "secret123",
-        })
-        response = await client.post("/api/auth/login", json={
-            "email": "login@example.com",
-            "password": "secret123",
-        })
+        await client.post(
+            "/api/auth/register",
+            json={
+                "email": "login@example.com",
+                "password": "secret123",
+            },
+        )
+        response = await client.post(
+            "/api/auth/login",
+            json={
+                "email": "login@example.com",
+                "password": "secret123",
+            },
+        )
         assert response.status_code == 200
         data = response.json()
         assert "access_token" in data
         assert data["token_type"] == "bearer"
 
     async def test_login_wrong_password(self, client: AsyncClient):
-        await client.post("/api/auth/register", json={
-            "email": "wrong@example.com",
-            "password": "secret123",
-        })
-        response = await client.post("/api/auth/login", json={
-            "email": "wrong@example.com",
-            "password": "wrongpassword",
-        })
+        await client.post(
+            "/api/auth/register",
+            json={
+                "email": "wrong@example.com",
+                "password": "secret123",
+            },
+        )
+        response = await client.post(
+            "/api/auth/login",
+            json={
+                "email": "wrong@example.com",
+                "password": "wrongpassword",
+            },
+        )
         assert response.status_code == 401
 
     async def test_login_nonexistent_user(self, client: AsyncClient):
-        response = await client.post("/api/auth/login", json={
-            "email": "noone@example.com",
-            "password": "secret123",
-        })
+        response = await client.post(
+            "/api/auth/login",
+            json={
+                "email": "noone@example.com",
+                "password": "secret123",
+            },
+        )
         assert response.status_code == 401
 
 
 class TestAuthMe:
     async def test_get_me_with_token(self, client: AsyncClient):
         # Register and login
-        await client.post("/api/auth/register", json={
-            "email": "me@example.com",
-            "password": "secret123",
-            "full_name": "Me User",
-        })
-        login_res = await client.post("/api/auth/login", json={
-            "email": "me@example.com",
-            "password": "secret123",
-        })
+        await client.post(
+            "/api/auth/register",
+            json={
+                "email": "me@example.com",
+                "password": "secret123",
+                "full_name": "Me User",
+            },
+        )
+        login_res = await client.post(
+            "/api/auth/login",
+            json={
+                "email": "me@example.com",
+                "password": "secret123",
+            },
+        )
         token = login_res.json()["access_token"]
 
         response = await client.get(

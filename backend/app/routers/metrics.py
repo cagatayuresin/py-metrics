@@ -1,18 +1,18 @@
 """
 Metrics router — paginated, sortable, filterable metric endpoints.
 """
+
 import logging
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, text, case
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
-from app.models.db_models import Analysis, FileMetric, ClassMetric, FunctionMetric
-from app.schemas.schemas import MetricsPage, SummaryResponse, SummaryMetric
-from app.services import cache_service
 from app.config import get_settings
+from app.database import get_db
+from app.models.db_models import Analysis, ClassMetric, FileMetric, FunctionMetric
+from app.schemas.schemas import MetricsPage, SummaryMetric, SummaryResponse
+from app.services import cache_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analyses", tags=["metrics"])
@@ -24,9 +24,9 @@ async def _paginated_query(
     analysis_id: int,
     page: int,
     per_page: int,
-    sort_by: Optional[str],
+    sort_by: str | None,
     sort_dir: str,
-    search: Optional[str],
+    search: str | None,
 ):
     """Generic paginated query with sorting and search."""
     # Verify analysis exists
@@ -90,14 +90,16 @@ async def _paginated_query(
 async def get_file_metrics(
     analysis_id: int,
     page: int = Query(1, ge=1),
-    per_page: int = Query(50, ge=1, le=200),
-    sort_by: Optional[str] = None,
+    per_page: int = Query(50, ge=1, le=500),
+    sort_by: str | None = None,
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
-    search: Optional[str] = None,
+    search: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Get paginated file-level metrics."""
-    return await _paginated_query(db, FileMetric, analysis_id, page, per_page, sort_by, sort_dir, search)
+    return await _paginated_query(
+        db, FileMetric, analysis_id, page, per_page, sort_by, sort_dir, search
+    )
 
 
 @router.get("/{analysis_id}/metrics/classes", response_model=MetricsPage)
@@ -105,13 +107,15 @@ async def get_class_metrics(
     analysis_id: int,
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
-    sort_by: Optional[str] = None,
+    sort_by: str | None = None,
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
-    search: Optional[str] = None,
+    search: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Get paginated class-level metrics."""
-    return await _paginated_query(db, ClassMetric, analysis_id, page, per_page, sort_by, sort_dir, search)
+    return await _paginated_query(
+        db, ClassMetric, analysis_id, page, per_page, sort_by, sort_dir, search
+    )
 
 
 @router.get("/{analysis_id}/metrics/functions", response_model=MetricsPage)
@@ -119,13 +123,15 @@ async def get_function_metrics(
     analysis_id: int,
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
-    sort_by: Optional[str] = None,
+    sort_by: str | None = None,
     sort_dir: str = Query("asc", pattern="^(asc|desc)$"),
-    search: Optional[str] = None,
+    search: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Get paginated function-level metrics."""
-    return await _paginated_query(db, FunctionMetric, analysis_id, page, per_page, sort_by, sort_dir, search)
+    return await _paginated_query(
+        db, FunctionMetric, analysis_id, page, per_page, sort_by, sort_dir, search
+    )
 
 
 @router.get("/{analysis_id}/metrics/summary", response_model=SummaryResponse)
@@ -143,9 +149,7 @@ async def get_summary(analysis_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Analysis not found")
 
     # Get file metrics for aggregation
-    file_result = await db.execute(
-        select(FileMetric).where(FileMetric.analysis_id == analysis_id)
-    )
+    file_result = await db.execute(select(FileMetric).where(FileMetric.analysis_id == analysis_id))
     file_metrics = file_result.scalars().all()
 
     # Get class metrics
@@ -154,16 +158,21 @@ async def get_summary(analysis_id: int, db: AsyncSession = Depends(get_db)):
     )
     class_metrics = class_result.scalars().all()
 
-
-
     def _agg(values, name):
         filtered = [v for v in values if v is not None]
         if not filtered:
-            return SummaryMetric(metric=name, mean=None, median=None, min=None, max=None, std=None, count=0)
+            return SummaryMetric(
+                metric=name, mean=None, median=None, min=None, max=None, std=None, count=0
+            )
         import statistics
+
         sorted_vals = sorted(filtered)
         n = len(sorted_vals)
-        median = sorted_vals[n // 2] if n % 2 == 1 else (sorted_vals[n // 2 - 1] + sorted_vals[n // 2]) / 2
+        median = (
+            sorted_vals[n // 2]
+            if n % 2 == 1
+            else (sorted_vals[n // 2 - 1] + sorted_vals[n // 2]) / 2
+        )
         mean = statistics.mean(sorted_vals)
         std = statistics.stdev(sorted_vals) if n > 1 else 0.0
         return SummaryMetric(
@@ -184,8 +193,10 @@ async def get_summary(analysis_id: int, db: AsyncSession = Depends(get_db)):
         _agg([f.volume for f in file_metrics], "halstead_volume"),
         _agg([f.effort for f in file_metrics], "halstead_effort"),
         _agg([f.pylint_score for f in file_metrics], "pylint_score"),
-        _agg([f.revisions for f in file_metrics], "revisions"),
-        _agg([f.authors for f in file_metrics], "authors"),
+        _agg([f.ruff_issues for f in file_metrics], "ruff_issues"),
+        _agg([f.bandit_high for f in file_metrics], "bandit_high"),
+        _agg([f.fan_in for f in file_metrics], "fan_in"),
+        _agg([f.fan_out for f in file_metrics], "fan_out"),
         _agg([c.wmc for c in class_metrics], "wmc"),
         _agg([c.dit for c in class_metrics], "dit"),
         _agg([c.cbo for c in class_metrics], "cbo"),

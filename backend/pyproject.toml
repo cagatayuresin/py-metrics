@@ -16,6 +16,7 @@ filterwarnings = [
   "ignore::DeprecationWarning:passlib.*",
   "ignore::DeprecationWarning:pydantic.*",
   "ignore::DeprecationWarning:celery.*",
+  "ignore::DeprecationWarning:jose.*",
 ]
 
 [tool.black]
@@ -34,10 +35,11 @@ ignore = [
   "S101",  # asserts are fine in tests
   "S603",  # subprocess calls are intentional (pylint, git)
   "S607",  # partial executable paths are intentional
+  "B008",  # FastAPI Depends()/Query() in argument defaults
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "S108"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -51,6 +53,7 @@ no_implicit_optional = true
 [tool.coverage.run]
 source = ["app"]
 branch = true
+concurrency = ["greenlet", "thread"]
 omit = [
   "app/*/__init__.py",
   "app/tasks/celery_app.py",
@@ -60,7 +63,7 @@ omit = [
 precision = 2
 show_missing = true
 skip_covered = false
-fail_under = 70
+fail_under = 80
 exclude_lines = [
   "pragma: no cover",
   "raise NotImplementedError",

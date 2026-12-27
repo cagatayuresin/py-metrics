@@ -4,6 +4,7 @@ All settings are sourced from environment variables (or a `.env` file in the
 working directory). Keep defaults safe for local development and *never* ship
 a production-ready secret as a default value.
 """
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -22,14 +23,15 @@ class Settings(BaseSettings):
     # ---- Repository analysis ---------------------------------------------
     max_repo_size_mb: int = 500
     analysis_timeout_sec: int = 600
+    github_size_timeout_sec: int = 15
     skip_test_files: bool = True
     max_file_count: int = 5000
     clone_shallow: bool = Field(
         default=True,
         description=(
             "If True, clone repositories with --depth 1 (no history). Cuts "
-            "clone time and disk use drastically but leaves PyDriller-derived "
-            "git-history metrics empty. Set to False to keep full history."
+            "clone time and disk use drastically. The analyzer stores the "
+            "resolved commit and does not walk repository history."
         ),
     )
     clone_depth: int = Field(
@@ -61,6 +63,33 @@ class Settings(BaseSettings):
         default=30,
         description="Per-file timeout for the pylint subprocess.",
     )
+    ruff_enabled: bool = Field(
+        default=True,
+        description="If False, skip Ruff lint extraction.",
+    )
+    ruff_timeout_sec: int = Field(
+        default=20,
+        description="Per-file timeout for the Ruff subprocess.",
+    )
+    bandit_enabled: bool = Field(
+        default=True,
+        description="If False, skip Bandit security extraction.",
+    )
+    bandit_timeout_sec: int = Field(
+        default=20,
+        description="Per-file timeout for the Bandit subprocess.",
+    )
+    pip_audit_enabled: bool = Field(
+        default=False,
+        description=(
+            "If True, run pip-audit against a discovered requirements manifest. "
+            "Disabled by default because it needs network access."
+        ),
+    )
+    pip_audit_timeout_sec: int = Field(
+        default=120,
+        description="Timeout for the project-level pip-audit subprocess.",
+    )
 
     # ---- Celery / Redis --------------------------------------------------
     celery_broker_url: str = "redis://redis:6379/0"
@@ -70,7 +99,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:////data/db/metrics.db"
 
     # ---- Backend ---------------------------------------------------------
-    backend_host: str = "0.0.0.0"
+    backend_host: str = "0.0.0.0"  # noqa: S104  # nosec B104
     backend_port: int = 8000
 
     # ---- Paths -----------------------------------------------------------
@@ -128,7 +157,7 @@ class Settings(BaseSettings):
     # Validators
     # ------------------------------------------------------------------
     @model_validator(mode="after")
-    def _validate_production_secrets(self) -> "Settings":
+    def _validate_production_secrets(self) -> Settings:
         """Refuse to start in a production + auth configuration using defaults."""
         is_production = self.environment.lower() == "production"
         using_placeholder = self.secret_key == _PLACEHOLDER_SECRET or not self.secret_key.strip()
@@ -155,6 +184,6 @@ class Settings(BaseSettings):
         return self
 
 
-@lru_cache()
+@lru_cache
 def get_settings() -> Settings:
     return Settings()

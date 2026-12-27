@@ -10,20 +10,22 @@ so two escape hatches are available:
   pipeline still runs and total runtime roughly halves on large repos).
 * ``PYLINT_TIMEOUT_SEC`` (default ``30``) — per-file timeout.
 """
+
 from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 import sys
-from typing import Optional
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+_MESSAGE_RE = re.compile(r":\s*([A-Z]\d+):")
 
 
-def _parse_score(text: str) -> Optional[float]:
+def _parse_score(text: str) -> float | None:
     """Parse a pylint score line like ``Your code has been rated at 7.85/10``."""
     for line in text.split("\n"):
         if "rated at" in line:
@@ -35,7 +37,7 @@ def _parse_score(text: str) -> Optional[float]:
     return None
 
 
-def extract_pylint_metrics(file_path: str) -> Optional[dict]:
+def extract_pylint_metrics(file_path: str) -> dict | None:
     """Run pylint on a single file and return a metrics dict.
 
     Returns ``None`` on timeout, parse failure, or when pylint is disabled
@@ -48,12 +50,15 @@ def extract_pylint_metrics(file_path: str) -> Optional[dict]:
     timeout = settings.pylint_timeout_sec
 
     try:
-        # One combined run: JSON messages on stdout, score on stderr.
+        # Pylint 3 JSON output omits the score line, so use text output and
+        # recover both message IDs and the rated-at score from stdout.
         result = subprocess.run(
             [
-                sys.executable, "-m", "pylint",
+                sys.executable,
+                "-m",
+                "pylint",
                 file_path,
-                "--output-format=json",
+                "--output-format=text",
                 "--disable=import-error,no-name-in-module",
                 "--jobs=1",
                 "--exit-zero",
@@ -74,24 +79,36 @@ def extract_pylint_metrics(file_path: str) -> Optional[dict]:
         logger.warning("Pylint failed to start for %s: %s", file_path, exc)
         return None
 
-    # Parse JSON messages
-    messages: list[dict] = []
-    if result.stdout.strip():
+    errors = warnings = conventions = refactors = 0
+    stdout = result.stdout or ""
+    if stdout.lstrip().startswith("["):
         try:
-            messages = json.loads(result.stdout)
+            messages = json.loads(stdout)
         except json.JSONDecodeError:
             logger.debug("Could not parse pylint JSON output for %s", file_path)
+            messages = []
+        errors = sum(1 for m in messages if m.get("type") == "error")
+        warnings = sum(1 for m in messages if m.get("type") == "warning")
+        conventions = sum(1 for m in messages if m.get("type") == "convention")
+        refactors = sum(1 for m in messages if m.get("type") == "refactor")
+    else:
+        for match in _MESSAGE_RE.finditer(stdout):
+            kind = match.group(1)[0]
+            if kind in {"E", "F"}:
+                errors += 1
+            elif kind == "W":
+                warnings += 1
+            elif kind == "C":
+                conventions += 1
+            elif kind == "R":
+                refactors += 1
 
-    errors = sum(1 for m in messages if m.get("type") == "error")
-    warnings = sum(1 for m in messages if m.get("type") == "warning")
-    conventions = sum(1 for m in messages if m.get("type") == "convention")
-    refactors = sum(1 for m in messages if m.get("type") == "refactor")
-
-    # Score lives on stderr (pylint prints it there even with --output-format=json)
-    score = _parse_score(result.stderr) or _parse_score(result.stdout) or 0.0
+    parsed_score = _parse_score(result.stderr)
+    if parsed_score is None:
+        parsed_score = _parse_score(stdout)
 
     return {
-        "pylint_score": round(score, 2),
+        "pylint_score": round(parsed_score, 2) if parsed_score is not None else None,
         "pylint_errors": errors,
         "pylint_warnings": warnings,
         "pylint_conventions": conventions,

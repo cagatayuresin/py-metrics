@@ -1,37 +1,35 @@
 """
 Unit tests for dependency_service — import analysis and classification.
 """
+
 import os
 import tempfile
-import pytest
+
 from app.services.dependency_service import extract_dependency_metrics
 
-
-SOURCE_WITH_IMPORTS = '''\
+SOURCE_WITH_IMPORTS = """\
 import os
 import json
 from collections import OrderedDict
 import requests
 from app.services import radon_service
-'''
+"""
 
-SOURCE_NO_IMPORTS = '''\
+SOURCE_NO_IMPORTS = """\
 x = 1
 y = 2
 z = x + y
-'''
+"""
 
-SOURCE_SYNTAX_ERROR = '''\
+SOURCE_SYNTAX_ERROR = """\
 def broken(
-'''
+"""
 
 
 class TestDependencyMetrics:
     def test_basic_import_counting(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = extract_dependency_metrics(
-                SOURCE_WITH_IMPORTS, "test.py", tmpdir
-            )
+            result = extract_dependency_metrics(SOURCE_WITH_IMPORTS, "test.py", tmpdir)
             assert result is not None
             assert result["imports_count"] >= 4
             assert result["stdlib_imports"] >= 3  # os, json, collections
@@ -39,9 +37,7 @@ class TestDependencyMetrics:
 
     def test_no_imports(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = extract_dependency_metrics(
-                SOURCE_NO_IMPORTS, "test.py", tmpdir
-            )
+            result = extract_dependency_metrics(SOURCE_NO_IMPORTS, "test.py", tmpdir)
             assert result is not None
             assert result["imports_count"] == 0
             assert result["stdlib_imports"] == 0
@@ -51,9 +47,7 @@ class TestDependencyMetrics:
 
     def test_syntax_error_returns_none(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = extract_dependency_metrics(
-                SOURCE_SYNTAX_ERROR, "test.py", tmpdir
-            )
+            result = extract_dependency_metrics(SOURCE_SYNTAX_ERROR, "test.py", tmpdir)
             assert result is None
 
     def test_internal_import_detection(self):
@@ -71,11 +65,13 @@ class TestDependencyMetrics:
 
     def test_returns_expected_keys(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = extract_dependency_metrics(
-                SOURCE_WITH_IMPORTS, "test.py", tmpdir
-            )
+            result = extract_dependency_metrics(SOURCE_WITH_IMPORTS, "test.py", tmpdir)
             expected_keys = {
-                "imports_count", "stdlib_imports", "third_party_imports",
-                "internal_imports", "fan_out"
+                "imports_count",
+                "stdlib_imports",
+                "third_party_imports",
+                "internal_imports",
+                "fan_out",
+                "imported_modules",
             }
             assert expected_keys == set(result.keys())

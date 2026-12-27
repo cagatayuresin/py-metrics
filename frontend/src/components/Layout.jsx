@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import {
   IconHome,
   IconHistory,
   IconGitCompare,
   IconBook,
-  IconBrandPython,
+  IconActivity,
   IconMenu2,
   IconX,
   IconLogout,
@@ -13,37 +13,59 @@ import {
   IconSun,
   IconMoon,
 } from '@tabler/icons-react'
-import GlobalProgress from './GlobalProgress'
+import Logo from './Logo'
+import ProcessWatcher from './ProcessWatcher'
 import { useAuth } from '../context/AuthContext'
+import { getActiveProgress } from '../api'
 
 const navItems = [
   { to: '/', icon: IconHome, label: 'New Analysis' },
+  { to: '/processes', icon: IconActivity, label: 'Processes' },
   { to: '/history', icon: IconHistory, label: 'History' },
   { to: '/compare', icon: IconGitCompare, label: 'Compare' },
   { to: '/references', icon: IconBook, label: 'References' },
 ]
 
+function readInitialTheme() {
+  const stored = localStorage.getItem('theme')
+  if (stored === 'dark' || stored === 'light') return stored
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('theme') === 'dark'
-  })
+  const [theme, setTheme] = useState(readInitialTheme)
+  const [activeCount, setActiveCount] = useState(0)
   const { user, authEnabled, logout } = useAuth()
   const navigate = useNavigate()
+  const darkMode = theme === 'dark'
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const data = await getActiveProgress(1)
+        if (!cancelled) setActiveCount(data.total_active || 0)
+      } catch {
+        if (!cancelled) setActiveCount(0)
+      }
+    }
+    poll()
+    const interval = setInterval(poll, 5000)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+    }
+  }, [])
 
   const toggleDarkMode = () => {
-    const next = !darkMode
-    setDarkMode(next)
-    document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light')
-    localStorage.setItem('theme', next ? 'dark' : 'light')
+    setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
   }
-
-  // Apply theme on mount
-  useState(() => {
-    if (darkMode) {
-      document.documentElement.setAttribute('data-theme', 'dark')
-    }
-  })
 
   const closeSidebar = () => setSidebarOpen(false)
 
@@ -54,7 +76,6 @@ export default function Layout() {
 
   return (
     <div className="app-layout">
-      {/* Mobile menu button */}
       <button
         className="mobile-menu-btn"
         onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -63,7 +84,6 @@ export default function Layout() {
         {sidebarOpen ? <IconX size={20} /> : <IconMenu2 size={20} />}
       </button>
 
-      {/* Overlay for mobile */}
       <div
         className={`sidebar-overlay ${sidebarOpen ? 'is-active' : ''}`}
         onClick={closeSidebar}
@@ -71,10 +91,11 @@ export default function Layout() {
 
       <aside className={`app-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="sidebar-logo">
-          <div className="logo-icon">
-            <IconBrandPython size={24} stroke={2} />
+          <Logo size={40} className="logo-mark" />
+          <div>
+            <h1>PyMetrics</h1>
+            <p className="sidebar-kicker">Software metrics</p>
           </div>
-          <h1>PyMetrics</h1>
         </div>
 
         <nav className="menu">
@@ -92,6 +113,9 @@ export default function Layout() {
                       <item.icon size={20} stroke={2} />
                     </span>
                     <span>{item.label}</span>
+                    {item.to === '/processes' && activeCount > 0 && (
+                      <span className="nav-badge">{activeCount}</span>
+                    )}
                   </span>
                 </NavLink>
               </li>
@@ -99,22 +123,19 @@ export default function Layout() {
           </ul>
         </nav>
 
-        <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+        <div className="sidebar-footer">
           <button
             className="button is-small is-light is-fullwidth"
             onClick={toggleDarkMode}
-            style={{ marginBottom: '0.75rem' }}
           >
             <span className="icon">{darkMode ? <IconSun size={14} /> : <IconMoon size={14} />}</span>
             <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
           </button>
           {authEnabled && user && (
-            <div style={{ marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+            <div className="sidebar-user">
+              <div className="sidebar-user-name">
                 <IconUser size={16} />
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  {user.full_name || user.email}
-                </span>
+                <span>{user.full_name || user.email}</span>
               </div>
               <button
                 className="button is-small is-light is-fullwidth"
@@ -125,9 +146,7 @@ export default function Layout() {
               </button>
             </div>
           )}
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            PyMetrics Platform v1.0
-          </p>
+          <p className="sidebar-version">PyMetrics Platform v1.1</p>
         </div>
       </aside>
 
@@ -135,7 +154,7 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <GlobalProgress />
+      <ProcessWatcher />
     </div>
   )
 }

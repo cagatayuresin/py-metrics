@@ -1,6 +1,7 @@
 """
 Python Metrics Platform — FastAPI Application
 """
+
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -24,10 +25,29 @@ class _JsonFormatter(logging.Formatter):
     """Minimal JSON log formatter. request_id is injected by RequestIdLogFilter."""
 
     _STD_ATTRS = {
-        "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
-        "module", "exc_info", "exc_text", "stack_info", "lineno", "funcName",
-        "created", "msecs", "relativeCreated", "thread", "threadName",
-        "processName", "process", "message", "request_id", "asctime",
+        "name",
+        "msg",
+        "args",
+        "levelname",
+        "levelno",
+        "pathname",
+        "filename",
+        "module",
+        "exc_info",
+        "exc_text",
+        "stack_info",
+        "lineno",
+        "funcName",
+        "created",
+        "msecs",
+        "relativeCreated",
+        "thread",
+        "threadName",
+        "processName",
+        "process",
+        "message",
+        "request_id",
+        "asctime",
     }
 
     def format(self, record: logging.LogRecord) -> str:  # type: ignore[override]
@@ -57,9 +77,7 @@ def _configure_logging(settings) -> None:
         handler.setFormatter(_JsonFormatter())
     else:
         handler.setFormatter(
-            logging.Formatter(
-                "%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s"
-            )
+            logging.Formatter("%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s")
         )
     handler.addFilter(RequestIdLogFilter())
     root.addHandler(handler)
@@ -73,8 +91,8 @@ logger = logging.getLogger(__name__)
 if _settings.sentry_dsn:
     try:
         import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
         from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
 
         sentry_sdk.init(
             dsn=_settings.sentry_dsn,

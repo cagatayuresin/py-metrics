@@ -1,6 +1,7 @@
 """
 Auth router — user registration, login, and profile.
 """
+
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.user_model import User
-from app.schemas.auth_schemas import UserCreate, UserLogin, TokenResponse, UserResponse
-from app.services.auth_service import hash_password, verify_password, create_access_token
 from app.dependencies import get_current_user
+from app.models.user_model import User
+from app.schemas.auth_schemas import TokenResponse, UserCreate, UserLogin, UserResponse
+from app.services.auth_service import create_access_token, hash_password, verify_password
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])

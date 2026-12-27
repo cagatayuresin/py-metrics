@@ -2,11 +2,14 @@
 Unit tests for the file_processor module.
 Tests process_file_metrics with real temporary Python files.
 """
+
 import os
 import tempfile
+
 import pytest
-from app.tasks.file_processor import process_file_metrics
+
 from app.services.ast_service import ProjectClassRegistry
+from app.tasks.file_processor import process_file_metrics
 
 
 def _build_registry_dict(filepath: str, source: str) -> dict:

@@ -35,6 +35,14 @@ Use `ref` to pin a tag or commit:
 {"repo_url": "https://github.com/psf/requests", "ref": "v2.32.3"}
 ```
 
+### List analyses
+
+```http
+GET /api/analyses?skip=0&limit=50&status=done&q=flask
+```
+
+`status` accepts a lifecycle value or `active` for unfinished jobs. `q` searches repository name, URL, branch, and tag.
+
 ### Subscribe to progress
 
 ```http
@@ -65,7 +73,7 @@ GET /api/analyses/{id}/download/summary
 GET /api/analyses/{id}/download/all
 ```
 
-The backend first checks the local artifact directory under `data/outputs/<descriptive-run-prefix>/`. When MinIO is configured and the local file is unavailable, downloads fall back to the matching object-storage key and may redirect to a presigned URL.
+The backend first checks the local artifact directory under `data/outputs/<descriptive-run-prefix>/`. Download filenames include the repository, UTC timestamp, branch or tag, analysis id, and commit, for example `flask__20260503-002114__ref-main__a3__sha-1a2b3c4d5e6f__file.csv`. When MinIO is configured and the local file is unavailable, downloads fall back to the matching object-storage key and may redirect to a presigned URL.
 
 ## Authentication
 

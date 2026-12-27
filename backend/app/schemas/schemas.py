@@ -1,7 +1,8 @@
 import re
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional, Any
 from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
 
 _GITHUB_URL_RE = re.compile(
     r"^https?://(www\.)?github\.com/[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+(\.git)?/?$"
@@ -18,7 +19,9 @@ def normalize_github_url(value: str) -> str:
         )
     return normalized
 
+
 # ─── Analysis Request/Response ────────────────────────────────────────
+
 
 class AnalysisCreate(BaseModel):
     repo_url: str = Field(
@@ -26,7 +29,7 @@ class AnalysisCreate(BaseModel):
         description="Public GitHub repository URL, e.g. `https://github.com/pallets/flask`.",
         examples=["https://github.com/pallets/flask"],
     )
-    branch: Optional[str] = Field(
+    branch: str | None = Field(
         "main",
         description=(
             "Branch, tag, or commit-like ref to analyze. Falls back to the "
@@ -34,17 +37,17 @@ class AnalysisCreate(BaseModel):
         ),
         examples=["main"],
     )
-    ref: Optional[str] = Field(
+    ref: str | None = Field(
         None,
         description="Explicit branch, tag, or commit SHA. Takes precedence over `branch`.",
         examples=["v2.32.3"],
     )
-    commit: Optional[str] = Field(
+    commit: str | None = Field(
         None,
         description="Backward-compatible alias for `ref`, used by the dataset builder.",
         examples=["93bf5331a70cd2c77ac3ba43f85c918cae67c69f"],
     )
-    tag: Optional[str] = Field(
+    tag: str | None = Field(
         None,
         description="Optional human label attached to the run (appears in listings).",
         examples=["baseline-2026-04"],
@@ -64,22 +67,22 @@ class AnalysisBatchCreate(BaseModel):
         description="GitHub repository URLs to enqueue in one request.",
         examples=[["https://github.com/pallets/flask", "https://github.com/psf/requests"]],
     )
-    branch: Optional[str] = Field(
+    branch: str | None = Field(
         "main",
         description="Branch, tag, or commit-like ref to analyze for all URLs.",
         examples=["main"],
     )
-    ref: Optional[str] = Field(
+    ref: str | None = Field(
         None,
         description="Explicit branch, tag, or commit SHA. Takes precedence over `branch`.",
         examples=["v2.32.3"],
     )
-    commit: Optional[str] = Field(
+    commit: str | None = Field(
         None,
         description="Backward-compatible alias for `ref`.",
         examples=["93bf5331a70cd2c77ac3ba43f85c918cae67c69f"],
     )
-    tag: Optional[str] = Field(
+    tag: str | None = Field(
         "Batch",
         description="Human label attached to each queued run.",
         examples=["batch-2026-05"],
@@ -91,8 +94,8 @@ class AnalysisResponse(BaseModel):
     repo_url: str = Field(..., description="Original repository URL as submitted.")
     repo_name: str = Field(..., description="Repository name derived from the URL.")
     branch: str = Field(..., description="Ref actually checked out (branch, tag, or commit SHA).")
-    tag: Optional[str] = Field(None, description="Optional human label for the run.")
-    commit_hash: Optional[str] = Field(None, description="Full SHA of the analyzed commit.")
+    tag: str | None = Field(None, description="Optional human label for the run.")
+    commit_hash: str | None = Field(None, description="Full SHA of the analyzed commit.")
     status: str = Field(
         ...,
         description=(
@@ -101,13 +104,32 @@ class AnalysisResponse(BaseModel):
             "`done`, or `failed`."
         ),
     )
-    error_message: Optional[str] = Field(None, description="Populated when `status=FAILED`.")
+    error_message: str | None = Field(None, description="Populated when `status=FAILED`.")
     total_files: int = Field(..., description="Python files discovered and analyzed.")
     total_classes: int = Field(..., description="Classes extracted from those files.")
     total_functions: int = Field(..., description="Top-level + nested functions analyzed.")
+    declared_dependencies: int | None = Field(
+        None, description="Declared third-party dependencies found in a manifest."
+    )
+    dependency_manifest: str | None = Field(
+        None, description="Manifest used for dependency discovery."
+    )
+    dependency_audit_status: str | None = Field(
+        None, description="pip-audit status: ok, skipped, no_manifest, timeout, or error."
+    )
+    dependency_vuln_count: int | None = Field(
+        None, description="Known vulnerabilities reported by pip-audit."
+    )
+    total_ruff_issues: int | None = Field(
+        None, description="Total Ruff issues across analyzed files."
+    )
+    total_bandit_high: int | None = Field(None, description="Total high-severity Bandit findings.")
+    maintainability_score: float | None = Field(
+        None, description="Project-level maintainability roll-up from 0 to 100."
+    )
     created_at: datetime = Field(..., description="UTC timestamp when the run was queued.")
-    completed_at: Optional[datetime] = Field(None, description="UTC timestamp when the run finished.")
-    analysis_duration_sec: Optional[float] = Field(
+    completed_at: datetime | None = Field(None, description="UTC timestamp when the run finished.")
+    analysis_duration_sec: float | None = Field(
         None, description="Wall-clock duration of the analysis phase."
     )
 
@@ -139,7 +161,7 @@ class AnalysisProgressItem(BaseModel):
     id: int
     repo_name: str
     branch: str
-    tag: Optional[str] = None
+    tag: str | None = None
     status: str
     created_at: datetime
     progress: float = Field(..., ge=0.0, le=1.0)
@@ -155,6 +177,7 @@ class ActiveAnalysesResponse(BaseModel):
 
 # ─── Metrics Response ─────────────────────────────────────────────────
 
+
 class MetricsPage(BaseModel):
     items: list[dict[str, Any]] = Field(..., description="Metric rows for the current page.")
     total: int = Field(..., description="Total row count matching the query.")
@@ -165,19 +188,19 @@ class MetricsPage(BaseModel):
 
 class SummaryMetric(BaseModel):
     metric: str = Field(..., description="Metric column name.")
-    mean: Optional[float] = Field(None, description="Arithmetic mean across files.")
-    median: Optional[float] = Field(None, description="Median across files.")
-    min: Optional[float] = Field(None, description="Minimum value observed.")
-    max: Optional[float] = Field(None, description="Maximum value observed.")
-    std: Optional[float] = Field(None, description="Sample standard deviation.")
+    mean: float | None = Field(None, description="Arithmetic mean across files.")
+    median: float | None = Field(None, description="Median across files.")
+    min: float | None = Field(None, description="Minimum value observed.")
+    max: float | None = Field(None, description="Maximum value observed.")
+    std: float | None = Field(None, description="Sample standard deviation.")
     count: int = Field(..., description="Non-null observation count.")
 
 
 class SummaryResponse(BaseModel):
     repo_url: str
     repo_name: str
-    commit_hash: Optional[str]
-    analysis_date: Optional[datetime]
+    commit_hash: str | None
+    analysis_date: datetime | None
     total_files: int
     total_classes: int
     total_functions: int
@@ -188,11 +211,12 @@ class SummaryResponse(BaseModel):
 
 # ─── Log Entry ─────────────────────────────────────────────────────────
 
+
 class LogEntry(BaseModel):
     timestamp: datetime = Field(..., description="UTC timestamp of the log record.")
     level: str = Field(..., description="Log severity (`INFO`, `WARNING`, `ERROR`).")
     message: str = Field(..., description="Human-readable message.")
-    step: Optional[str] = Field(
+    step: str | None = Field(
         None,
         description="Pipeline stage tag (`clone`, `discover`, `radon`, `pylint`, `git`, `finalize`).",
     )
@@ -203,11 +227,12 @@ class LogEntry(BaseModel):
 
 # ─── Progress Event (SSE) ─────────────────────────────────────────────
 
+
 class ProgressEvent(BaseModel):
     status: str = Field(..., description="Current analysis status.")
     step: str = Field(..., description="Current pipeline step.")
     progress: float = Field(..., ge=0.0, le=1.0, description="Fractional progress (0.0–1.0).")
     message: str = Field(..., description="Human-readable status message.")
-    current_file: Optional[str] = Field(None, description="File being processed, if applicable.")
+    current_file: str | None = Field(None, description="File being processed, if applicable.")
     files_processed: int = Field(0, description="Count of files already analyzed.")
     total_files: int = Field(0, description="Total files to analyze.")

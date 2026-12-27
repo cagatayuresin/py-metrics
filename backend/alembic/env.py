@@ -2,18 +2,26 @@
 Alembic environment configuration.
 Supports both sync (for migration commands) and async operations.
 """
+
 import os
 import sys
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
+
 from alembic import context
 
 # Add backend to path so app modules can be imported
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.database import Base
-from app.models.db_models import Analysis, FileMetric, ClassMetric, FunctionMetric, AnalysisLog  # noqa
+from app.models.db_models import (  # noqa
+    Analysis,
+    AnalysisLog,
+    ClassMetric,
+    FileMetric,
+    FunctionMetric,
+)
 from app.models.user_model import User  # noqa
 
 config = context.config

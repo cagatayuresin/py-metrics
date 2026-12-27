@@ -2,19 +2,27 @@
 Download router — CSV file downloads.
 Serves files from local disk or S3-compatible storage (MinIO).
 """
-import os
+
+import io
 import logging
+import os
+import zipfile
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.db_models import Analysis
-from app.config import get_settings
 from app.services import storage_service
-from app.services.artifact_paths import object_key_candidates, output_dir_candidates
+from app.services.artifact_paths import (
+    download_filename,
+    object_key_candidates,
+    output_dir_candidates,
+    zip_member_name,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analyses", tags=["download"])
@@ -26,6 +34,28 @@ FILE_MAP = {
     "summary": "metrics_summary.csv",
     "all": "all_metrics.zip",
 }
+
+_ZIP_SOURCES = (
+    "metrics_file.csv",
+    "metrics_class.csv",
+    "metrics_function.csv",
+    "metrics_summary.csv",
+)
+
+
+def _named_zip_bytes(analysis_dir: str, analysis: Analysis) -> bytes | None:
+    """Build a ZIP whose members carry the repo, date, ref, and commit."""
+    found = False
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for stored_name in _ZIP_SOURCES:
+            path = os.path.join(analysis_dir, stored_name)
+            if os.path.exists(path):
+                archive.write(path, zip_member_name(analysis, stored_name))
+                found = True
+    if not found:
+        return None
+    return buffer.getvalue()
 
 
 @router.get("/{analysis_id}/download/{file_type}")
@@ -52,10 +82,19 @@ async def download_file(
     settings = get_settings()
     filename = FILE_MAP[file_type]
     media_type = "application/zip" if file_type == "all" else "text/csv"
-    download_name = f"{analysis.repo_name}_{filename}"
+    download_name = download_filename(analysis, file_type)
 
     # Try local file first
     for analysis_dir in output_dir_candidates(settings.outputs_dir, analysis):
+        if file_type == "all":
+            payload = _named_zip_bytes(analysis_dir, analysis)
+            if payload is not None:
+                return StreamingResponse(
+                    iter([payload]),
+                    media_type=media_type,
+                    headers={"Content-Disposition": f'attachment; filename="{download_name}"'},
+                )
+
         filepath = os.path.join(analysis_dir, filename)
         if os.path.exists(filepath):
             return FileResponse(

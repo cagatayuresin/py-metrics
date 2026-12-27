@@ -1,9 +1,9 @@
-from sqlalchemy import (
-    Column, Integer, Float, String, Text, Boolean, DateTime, ForeignKey, Index
-)
+from datetime import UTC, datetime
+
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
+
 from app.database import Base
-from datetime import datetime, timezone
 
 
 class Analysis(Base):
@@ -15,23 +15,38 @@ class Analysis(Base):
     branch = Column(String(100), default="main")
     tag = Column(String(200), nullable=True)
     commit_hash = Column(String(40), nullable=True)
-    status = Column(String(20), default="pending")  # pending/cloning/analyzing/generating/done/failed
+    status = Column(
+        String(20), default="pending"
+    )  # pending/cloning/analyzing/generating/done/failed
     error_message = Column(Text, nullable=True)
 
     # Summary stats
     total_files = Column(Integer, default=0)
     total_classes = Column(Integer, default=0)
     total_functions = Column(Integer, default=0)
+    declared_dependencies = Column(Integer, nullable=True)
+    dependency_manifest = Column(String(200), nullable=True)
+    dependency_audit_status = Column(String(40), nullable=True)
+    dependency_vuln_count = Column(Integer, nullable=True)
+    total_ruff_issues = Column(Integer, nullable=True)
+    total_bandit_high = Column(Integer, nullable=True)
+    maintainability_score = Column(Float, nullable=True)
 
     # Timestamps
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC))
     completed_at = Column(DateTime, nullable=True)
     analysis_duration_sec = Column(Float, nullable=True)
 
     # Relationships
-    file_metrics = relationship("FileMetric", back_populates="analysis", cascade="all, delete-orphan")
-    class_metrics = relationship("ClassMetric", back_populates="analysis", cascade="all, delete-orphan")
-    function_metrics = relationship("FunctionMetric", back_populates="analysis", cascade="all, delete-orphan")
+    file_metrics = relationship(
+        "FileMetric", back_populates="analysis", cascade="all, delete-orphan"
+    )
+    class_metrics = relationship(
+        "ClassMetric", back_populates="analysis", cascade="all, delete-orphan"
+    )
+    function_metrics = relationship(
+        "FunctionMetric", back_populates="analysis", cascade="all, delete-orphan"
+    )
     logs = relationship("AnalysisLog", back_populates="analysis", cascade="all, delete-orphan")
 
 
@@ -100,6 +115,18 @@ class FileMetric(Base):
     third_party_imports = Column(Integer, nullable=True)
     internal_imports = Column(Integer, nullable=True)
     fan_out = Column(Integer, nullable=True)
+    fan_in = Column(Integer, nullable=True)
+
+    # Ruff lint metrics
+    ruff_issues = Column(Integer, nullable=True)
+    ruff_errors = Column(Integer, nullable=True)
+    ruff_warnings = Column(Integer, nullable=True)
+
+    # Bandit security metrics
+    bandit_issues = Column(Integer, nullable=True)
+    bandit_high = Column(Integer, nullable=True)
+    bandit_medium = Column(Integer, nullable=True)
+    bandit_low = Column(Integer, nullable=True)
 
     # Relationship
     analysis = relationship("Analysis", back_populates="file_metrics")
@@ -180,7 +207,7 @@ class AnalysisLog(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     analysis_id = Column(Integer, ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False)
-    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    timestamp = Column(DateTime, default=lambda: datetime.now(UTC))
     level = Column(String(10), default="INFO")  # INFO, WARNING, ERROR
     message = Column(Text, nullable=False)
     step = Column(String(50), nullable=True)  # cloning, analyzing, git_analysis, generating_csv

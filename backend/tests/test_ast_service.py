@@ -1,14 +1,14 @@
 """
 Unit tests for ast_service — OO/CK metrics extraction via AST analysis.
 """
-import pytest
+
 from app.services.ast_service import (
     build_registry,
     compute_class_metrics,
     get_classes_in_file,
 )
 
-SIMPLE_CLASS = '''\
+SIMPLE_CLASS = """\
 class Animal:
     species_count = 0
 
@@ -21,9 +21,9 @@ class Animal:
 
     def get_name(self):
         return self.name
-'''
+"""
 
-INHERITANCE_SOURCE = '''\
+INHERITANCE_SOURCE = """\
 class Base:
     def method_a(self):
         return 1
@@ -43,9 +43,9 @@ class Child(Base):
 class GrandChild(Child):
     def method_a(self):
         return 5
-'''
+"""
 
-COUPLED_CLASSES = '''\
+COUPLED_CLASSES = """\
 class Logger:
     def log(self, msg):
         print(msg)
@@ -54,21 +54,21 @@ class Service:
     def process(self):
         logger = Logger()
         logger.log("processing")
-'''
+"""
 
-MULTI_FILE_A = '''\
+MULTI_FILE_A = """\
 class Parent:
     def do_work(self):
         pass
-'''
+"""
 
-MULTI_FILE_B = '''\
+MULTI_FILE_B = """\
 class ChildA(Parent):
     pass
 
 class ChildB(Parent):
     pass
-'''
+"""
 
 
 class TestBuildRegistry:
@@ -149,9 +149,23 @@ class TestComputeClassMetrics:
         registry = build_registry({"a.py": SIMPLE_CLASS})
         result = compute_class_metrics("Animal", registry)
         expected_keys = {
-            "class_name", "wmc", "dit", "noc", "cbo", "rfc", "lcom",
-            "nom", "nof", "nosf", "nosm", "norm", "noc_methods",
-            "loc_class", "cc_mean", "cc_max", "cc_sum",
+            "class_name",
+            "wmc",
+            "dit",
+            "noc",
+            "cbo",
+            "rfc",
+            "lcom",
+            "nom",
+            "nof",
+            "nosf",
+            "nosm",
+            "norm",
+            "noc_methods",
+            "loc_class",
+            "cc_mean",
+            "cc_max",
+            "cc_sum",
         }
         assert expected_keys == set(result.keys())
 

@@ -2,17 +2,18 @@
 Radon-based metrics extraction service.
 Extracts raw, cyclomatic complexity, maintainability index, and Halstead metrics.
 """
-import logging
-from typing import Optional
 
+import logging
+
+from radon.complexity import cc_rank as get_cc_rank
+from radon.complexity import cc_visit
+from radon.metrics import h_visit, mi_visit
 from radon.raw import analyze
-from radon.complexity import cc_visit, cc_rank as get_cc_rank
-from radon.metrics import mi_visit, h_visit
 
 logger = logging.getLogger(__name__)
 
 
-def extract_raw_metrics(source_code: str) -> Optional[dict]:
+def extract_raw_metrics(source_code: str) -> dict | None:
     """Extract raw/size metrics using radon.raw.analyze."""
     try:
         result = analyze(source_code)
@@ -30,7 +31,7 @@ def extract_raw_metrics(source_code: str) -> Optional[dict]:
         return None
 
 
-def extract_cc_metrics(source_code: str) -> Optional[dict]:
+def extract_cc_metrics(source_code: str) -> dict | None:
     """Extract cyclomatic complexity metrics using radon.complexity.cc_visit."""
     try:
         blocks = cc_visit(source_code)
@@ -93,22 +94,24 @@ def extract_cc_for_functions(source_code: str) -> list[dict]:
     results = []
     try:
         blocks = cc_visit(source_code)
-        
+
         def _add_block(block):
             btype = type(block).__name__
             if btype in ("Function", "Method"):
-                results.append({
-                    "function_name": getattr(block, "name", "unknown"),
-                    "class_name": getattr(block, "classname", None),
-                    "start_line": getattr(block, "lineno", 0),
-                    "end_line": getattr(block, "endline", 0),
-                    "cc": getattr(block, "complexity", 0),
-                    "cc_rank": get_cc_rank(getattr(block, "complexity", 0))
-                })
+                results.append(
+                    {
+                        "function_name": getattr(block, "name", "unknown"),
+                        "class_name": getattr(block, "classname", None),
+                        "start_line": getattr(block, "lineno", 0),
+                        "end_line": getattr(block, "endline", 0),
+                        "cc": getattr(block, "complexity", 0),
+                        "cc_rank": get_cc_rank(getattr(block, "complexity", 0)),
+                    }
+                )
             elif btype == "Class":
                 for m in getattr(block, "methods", []):
                     _add_block(m)
-                    
+
         for block in blocks:
             _add_block(block)
 
@@ -118,7 +121,7 @@ def extract_cc_for_functions(source_code: str) -> list[dict]:
     return results
 
 
-def extract_mi_metrics(source_code: str) -> Optional[dict]:
+def extract_mi_metrics(source_code: str) -> dict | None:
     """Extract maintainability index using radon.metrics.mi_visit."""
     try:
         mi_score = mi_visit(source_code, multi=True)
@@ -139,7 +142,7 @@ def extract_mi_metrics(source_code: str) -> Optional[dict]:
         return None
 
 
-def extract_halstead_metrics(source_code: str) -> Optional[dict]:
+def extract_halstead_metrics(source_code: str) -> dict | None:
     """Extract Halstead complexity metrics using radon.metrics.h_visit."""
     try:
         result = h_visit(source_code)
@@ -157,7 +160,9 @@ def extract_halstead_metrics(source_code: str) -> Optional[dict]:
             "n2": total.N2,
             "vocabulary": total.h1 + total.h2,
             "length": total.N1 + total.N2,
-            "calculated_length": round(total.calculated_length, 4) if total.calculated_length else None,
+            "calculated_length": round(total.calculated_length, 4)
+            if total.calculated_length
+            else None,
             "volume": round(total.volume, 4) if total.volume else None,
             "difficulty": round(total.difficulty, 4) if total.difficulty else None,
             "effort": round(total.effort, 4) if total.effort else None,
@@ -169,6 +174,14 @@ def extract_halstead_metrics(source_code: str) -> Optional[dict]:
         return None
 
 
+def _unpack_halstead_function(func_report) -> tuple[str | None, object | None]:
+    """Radon returns either a report object or a ``(name, report)`` pair."""
+    if isinstance(func_report, tuple) and len(func_report) == 2:
+        name, report = func_report
+        return (str(name) if name else None), report
+    return getattr(func_report, "name", None), func_report
+
+
 def extract_halstead_per_function(source_code: str) -> dict[str, dict]:
     """Extract Halstead metrics per function. Returns dict keyed by function name."""
     results = {}
@@ -176,24 +189,25 @@ def extract_halstead_per_function(source_code: str) -> dict[str, dict]:
         report = h_visit(source_code)
         if hasattr(report, "functions") and report.functions:
             for func_report in report.functions:
-                if func_report and hasattr(func_report, "h1"):
-                    name = getattr(func_report, "name", None)
-                    if not name:
-                        continue
-                    results[name] = {
-                        "h1": func_report.h1,
-                        "h2": func_report.h2,
-                        "n1": func_report.N1,
-                        "n2": func_report.N2,
-                        "vocabulary": func_report.h1 + func_report.h2,
-                        "length": func_report.N1 + func_report.N2,
-                        "calculated_length": round(func_report.calculated_length, 4) if func_report.calculated_length else None,
-                        "volume": round(func_report.volume, 4) if func_report.volume else None,
-                        "difficulty": round(func_report.difficulty, 4) if func_report.difficulty else None,
-                        "effort": round(func_report.effort, 4) if func_report.effort else None,
-                        "time": round(func_report.time, 4) if func_report.time else None,
-                        "bugs_halstead": round(func_report.bugs, 6) if func_report.bugs else None,
-                    }
+                name, halstead = _unpack_halstead_function(func_report)
+                if not name or halstead is None or not hasattr(halstead, "h1"):
+                    continue
+                results[name] = {
+                    "h1": halstead.h1,
+                    "h2": halstead.h2,
+                    "n1": halstead.N1,
+                    "n2": halstead.N2,
+                    "vocabulary": halstead.h1 + halstead.h2,
+                    "length": halstead.N1 + halstead.N2,
+                    "calculated_length": round(halstead.calculated_length, 4)
+                    if halstead.calculated_length
+                    else None,
+                    "volume": round(halstead.volume, 4) if halstead.volume else None,
+                    "difficulty": round(halstead.difficulty, 4) if halstead.difficulty else None,
+                    "effort": round(halstead.effort, 4) if halstead.effort else None,
+                    "time": round(halstead.time, 4) if halstead.time else None,
+                    "bugs_halstead": round(halstead.bugs, 6) if halstead.bugs else None,
+                }
     except Exception as e:
         logger.warning(f"Per-function Halstead extraction failed: {e}")
     return results

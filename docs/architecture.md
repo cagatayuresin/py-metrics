@@ -1,6 +1,6 @@
 # Architecture
 
-PyMetrics is a thin FastAPI façade over a Celery-driven analysis pipeline. SQLite is authoritative for runs + metrics, Redis is the broker + result backend, and MinIO is the artifact store. The frontend is a static React build served by nginx.
+PyMetrics is a thin FastAPI façade over a Celery-driven analysis pipeline. SQLite is authoritative for runs + metrics, Redis is the broker + result backend, and local disk is the default artifact store. MinIO is optional. The frontend is a static React build served by nginx.
 
 ## Service graph
 
@@ -34,9 +34,8 @@ sequenceDiagram
   W->>FS: git clone --depth 1 <url>
   W->>W: discover *.py files
   loop per file
-    W->>W: radon + pylint + AST + deps
+    W->>W: radon + pylint + ruff + bandit + AST + deps
   end
-  W->>W: pydriller (if shallow=false)
   W->>DB: bulk insert file/class/function metrics
   W->>W: generate CSVs + ZIP under descriptive output prefix
   W->>S3: upload ZIP + CSVs when MinIO/S3 is enabled
@@ -71,16 +70,16 @@ py-metrics/
 Four metric tables persist results, parented by `analyses.id`:
 
 - `analyses` — one row per run, holds status, repo URL, requested ref, commit, and timings.
-- `file_metrics` — one row per Python file with size, complexity, maintainability, Halstead, Git, Pylint, and dependency columns.
+- `file_metrics` — one row per Python file with size, complexity, maintainability, Halstead, Pylint, Ruff, Bandit, and dependency columns.
 - `class_metrics` — one row per class (CK / OO metrics and class-level CC aggregates).
 - `function_metrics` — one row per function (CC + Halstead + AST).
 - Project summaries are computed on demand by the summary endpoint and exported into `metrics_summary.csv`.
 
-The `metrics.db` SQLite file lives under `/data/db/` in the container, mapped to `./data/db/` on the host. Generated exports live under descriptive folders in `./data/outputs/`, such as `flask__20260503-002114__ref-main__a3__sha-1a2b3c4d5e6f/`. A separate migration workflow is not in place yet — schema evolves via SQLAlchemy `create_all()` on startup.
+The `metrics.db` SQLite file lives under `/data/db/` in the container, mapped to `./data/db/` on the host. Generated exports live under descriptive folders in `./data/outputs/`, such as `flask__20260503-002114__ref-main__a3__sha-1a2b3c4d5e6f/`. Schema changes ship as Alembic revisions; startup also creates missing tables and columns so existing SQLite files keep working.
 
 ## Why this layout
 
-- **FastAPI + Celery** splits HTTP latency from CPU-bound radon/pylint/pydriller work. `CELERY_WORKER_CONCURRENCY` controls how many repositories run at once, while `PROCESS_WORKERS` controls per-repository file-processing threads.
+- **FastAPI + Celery** splits HTTP latency from CPU-bound radon/pylint/ruff/bandit work. `CELERY_WORKER_CONCURRENCY` controls how many repositories run at once, while `PROCESS_WORKERS` controls per-repository file-processing threads.
 - **SQLite** is sufficient at the expected volume (hundreds of runs) and trivializes persistence across dev machines. Swapping to Postgres requires only a `DATABASE_URL` change.
 - **MinIO** decouples artifact storage from the backend filesystem — production deployments can point `S3_ENDPOINT_URL` at AWS/GCS/R2 without code changes.
-- **Shallow clone by default** — git-history metrics are the slowest to compute; most dataset consumers care about structural metrics first. Set `CLONE_SHALLOW=false` to opt back in.
+- **Shallow clone by default** — the analyzer stores the resolved commit and does not walk repository history.

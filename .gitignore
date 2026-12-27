@@ -238,6 +238,8 @@ dataset/output/
 dataset/release/
 dataset/build_manifest.json
 dataset/QUALITY_REPORT.md
+kaggle-export/
+kaggle-export.zip
 
 # Local launch/blog/social drafts. Keep public docs in docs/; keep campaign
 # copy local until it is ready to publish elsewhere.

@@ -1,9 +1,10 @@
 """
 Redis-based caching service for API response caching.
 """
+
 import json
 import logging
-from typing import Optional, Any
+from typing import Any
 
 import redis.asyncio as aioredis
 
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 _redis_client = None
 
 
-async def _get_redis() -> Optional[aioredis.Redis]:
+async def _get_redis() -> aioredis.Redis | None:
     global _redis_client
     if _redis_client is not None:
         return _redis_client
@@ -32,7 +33,7 @@ async def _get_redis() -> Optional[aioredis.Redis]:
         return None
 
 
-async def get_cached(key: str) -> Optional[Any]:
+async def get_cached(key: str) -> Any | None:
     """Get a cached value by key. Returns None on miss or error."""
     r = await _get_redis()
     if r is None:

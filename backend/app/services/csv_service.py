@@ -2,61 +2,147 @@
 CSV generation service.
 Builds CSV files from analysis results stored in the database.
 """
+
 import csv
+import logging
 import os
 import zipfile
-import logging
-from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.db_models import Analysis, FileMetric, ClassMetric, FunctionMetric
-from app.services.artifact_paths import analysis_output_dir
+from app.models.db_models import Analysis, ClassMetric, FileMetric, FunctionMetric
+from app.services.artifact_paths import analysis_output_dir, zip_member_name
 
 logger = logging.getLogger(__name__)
 
 # Column definitions for each CSV
 FILE_COLUMNS = [
-    "repo_url", "repo_name", "commit_hash", "analysis_date", "granularity",
-    "file_path", "relative_path",
+    "repo_url",
+    "repo_name",
+    "branch",
+    "tag",
+    "commit_hash",
+    "analysis_date",
+    "granularity",
+    "file_path",
+    "relative_path",
     # Raw metrics
-    "loc", "sloc", "lloc", "cloc", "blank", "comments_ratio",
+    "loc",
+    "sloc",
+    "lloc",
+    "cloc",
+    "blank",
+    "comments_ratio",
     # CC aggregates
-    "cc_mean", "cc_max", "cc_min", "cc_sum", "cc_rank",
-    "num_functions", "num_classes", "num_methods",
+    "cc_mean",
+    "cc_max",
+    "cc_min",
+    "cc_sum",
+    "cc_rank",
+    "num_functions",
+    "num_classes",
+    "num_methods",
     # MI
-    "mi_score", "mi_rank",
+    "mi_score",
+    "mi_rank",
     # Halstead
-    "h1", "h2", "n1", "n2", "vocabulary", "length",
-    "calculated_length", "volume", "difficulty", "effort", "time", "bugs_halstead",
-    # Git
-    "age_days", "revisions", "authors", "avg_loc_added", "avg_loc_deleted",
+    "h1",
+    "h2",
+    "n1",
+    "n2",
+    "vocabulary",
+    "length",
+    "calculated_length",
+    "volume",
+    "difficulty",
+    "effort",
+    "time",
+    "bugs_halstead",
     # Pylint
-    "pylint_score", "pylint_errors", "pylint_warnings", "pylint_conventions", "pylint_refactors",
+    "pylint_score",
+    "pylint_errors",
+    "pylint_warnings",
+    "pylint_conventions",
+    "pylint_refactors",
     # Dependency
-    "imports_count", "stdlib_imports", "third_party_imports", "internal_imports", "fan_out",
+    "imports_count",
+    "stdlib_imports",
+    "third_party_imports",
+    "internal_imports",
+    "fan_out",
+    "fan_in",
+    # Ruff
+    "ruff_issues",
+    "ruff_errors",
+    "ruff_warnings",
+    # Bandit
+    "bandit_issues",
+    "bandit_high",
+    "bandit_medium",
+    "bandit_low",
 ]
 
 CLASS_COLUMNS = [
-    "repo_url", "repo_name", "commit_hash", "analysis_date", "granularity",
-    "file_path", "relative_path", "class_name",
+    "repo_url",
+    "repo_name",
+    "branch",
+    "tag",
+    "commit_hash",
+    "analysis_date",
+    "granularity",
+    "file_path",
+    "relative_path",
+    "class_name",
     # OO metrics
-    "wmc", "dit", "noc", "cbo", "rfc", "lcom",
-    "nom", "nof", "nosf", "nosm", "norm", "noc_methods", "loc_class",
+    "wmc",
+    "dit",
+    "noc",
+    "cbo",
+    "rfc",
+    "lcom",
+    "nom",
+    "nof",
+    "nosf",
+    "nosm",
+    "norm",
+    "noc_methods",
+    "loc_class",
     # CC aggregates
-    "cc_mean", "cc_max", "cc_sum",
+    "cc_mean",
+    "cc_max",
+    "cc_sum",
 ]
 
 FUNCTION_COLUMNS = [
-    "repo_url", "repo_name", "commit_hash", "analysis_date", "granularity",
-    "file_path", "relative_path", "class_name", "function_name",
-    "start_line", "end_line",
+    "repo_url",
+    "repo_name",
+    "branch",
+    "tag",
+    "commit_hash",
+    "analysis_date",
+    "granularity",
+    "file_path",
+    "relative_path",
+    "class_name",
+    "function_name",
+    "start_line",
+    "end_line",
     # CC
-    "cc", "cc_rank",
+    "cc",
+    "cc_rank",
     # Halstead
-    "h1", "h2", "n1", "n2", "vocabulary", "length",
-    "calculated_length", "volume", "difficulty", "effort", "time", "bugs_halstead",
+    "h1",
+    "h2",
+    "n1",
+    "n2",
+    "vocabulary",
+    "length",
+    "calculated_length",
+    "volume",
+    "difficulty",
+    "effort",
+    "time",
+    "bugs_halstead",
 ]
 
 
@@ -81,6 +167,8 @@ def generate_csvs(
     common_data = {
         "repo_url": analysis.repo_url,
         "repo_name": analysis.repo_name,
+        "branch": analysis.branch or "",
+        "tag": analysis.tag or "",
         "commit_hash": analysis.commit_hash or "",
         "analysis_date": analysis.created_at.isoformat() if analysis.created_at else "",
     }
@@ -95,26 +183,32 @@ def generate_csvs(
 
     # Class metrics CSV
     class_path = os.path.join(analysis_dir, "metrics_class.csv")
-    class_metrics = db_session.query(ClassMetric).filter(ClassMetric.analysis_id == analysis_id).all()
+    class_metrics = (
+        db_session.query(ClassMetric).filter(ClassMetric.analysis_id == analysis_id).all()
+    )
     _write_csv(class_path, CLASS_COLUMNS, class_metrics, common_data, "class")
     result["class"] = class_path
 
     # Function metrics CSV
     func_path = os.path.join(analysis_dir, "metrics_function.csv")
-    func_metrics = db_session.query(FunctionMetric).filter(FunctionMetric.analysis_id == analysis_id).all()
+    func_metrics = (
+        db_session.query(FunctionMetric).filter(FunctionMetric.analysis_id == analysis_id).all()
+    )
     _write_csv(func_path, FUNCTION_COLUMNS, func_metrics, common_data, "function")
     result["function"] = func_path
 
     # Summary CSV
     summary_path = os.path.join(analysis_dir, "metrics_summary.csv")
-    _write_summary_csv(summary_path, analysis, file_metrics, class_metrics, func_metrics, common_data)
+    _write_summary_csv(
+        summary_path, analysis, file_metrics, class_metrics, func_metrics, common_data
+    )
     result["summary"] = summary_path
 
     # ZIP all
     zip_path = os.path.join(analysis_dir, "all_metrics.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name, path in result.items():
-            zf.write(path, os.path.basename(path))
+        for path in result.values():
+            zf.write(path, zip_member_name(analysis, os.path.basename(path)))
     result["all"] = zip_path
 
     logger.info(f"Generated CSVs for analysis {analysis_id} in {analysis_dir}")
@@ -153,15 +247,42 @@ def _write_summary_csv(
 ):
     """Write project-level summary CSV with aggregated statistics."""
     summary_columns = [
-        "repo_url", "repo_name", "commit_hash", "analysis_date",
-        "total_files", "total_classes", "total_functions",
+        "repo_url",
+        "repo_name",
+        "branch",
+        "tag",
+        "commit_hash",
+        "analysis_date",
+        "total_files",
+        "total_classes",
+        "total_functions",
         # Aggregated metrics
-        "avg_loc", "avg_sloc", "avg_lloc",
-        "avg_cc_mean", "max_cc_max", "avg_mi_score",
-        "avg_halstead_volume", "avg_halstead_effort",
-        "avg_pylint_score", "total_pylint_errors",
-        "avg_wmc", "avg_dit", "avg_cbo", "avg_rfc", "avg_lcom",
-        "avg_revisions", "avg_authors",
+        "avg_loc",
+        "avg_sloc",
+        "avg_lloc",
+        "avg_cc_mean",
+        "max_cc_max",
+        "avg_mi_score",
+        "avg_halstead_volume",
+        "avg_halstead_effort",
+        "avg_pylint_score",
+        "total_pylint_errors",
+        "avg_ruff_issues",
+        "total_ruff_issues",
+        "total_bandit_issues",
+        "total_bandit_high",
+        "avg_fan_in",
+        "avg_fan_out",
+        "declared_dependencies",
+        "dependency_manifest",
+        "dependency_audit_status",
+        "dependency_vuln_count",
+        "maintainability_score",
+        "avg_wmc",
+        "avg_dit",
+        "avg_cbo",
+        "avg_rfc",
+        "avg_lcom",
     ]
 
     # Compute aggregates
@@ -194,13 +315,28 @@ def _write_summary_csv(
         "avg_halstead_effort": _safe_avg([f.effort for f in file_metrics]),
         "avg_pylint_score": _safe_avg([f.pylint_score for f in file_metrics]),
         "total_pylint_errors": _safe_sum([f.pylint_errors for f in file_metrics]),
+        "avg_ruff_issues": _safe_avg([f.ruff_issues for f in file_metrics]),
+        "total_ruff_issues": _safe_sum([f.ruff_issues for f in file_metrics]),
+        "total_bandit_issues": _safe_sum([f.bandit_issues for f in file_metrics]),
+        "total_bandit_high": _safe_sum([f.bandit_high for f in file_metrics]),
+        "avg_fan_in": _safe_avg([f.fan_in for f in file_metrics]),
+        "avg_fan_out": _safe_avg([f.fan_out for f in file_metrics]),
+        "declared_dependencies": analysis.declared_dependencies
+        if analysis.declared_dependencies is not None
+        else "",
+        "dependency_manifest": analysis.dependency_manifest or "",
+        "dependency_audit_status": analysis.dependency_audit_status or "",
+        "dependency_vuln_count": analysis.dependency_vuln_count
+        if analysis.dependency_vuln_count is not None
+        else "",
+        "maintainability_score": analysis.maintainability_score
+        if analysis.maintainability_score is not None
+        else "",
         "avg_wmc": _safe_avg([c.wmc for c in class_metrics]),
         "avg_dit": _safe_avg([c.dit for c in class_metrics]),
         "avg_cbo": _safe_avg([c.cbo for c in class_metrics]),
         "avg_rfc": _safe_avg([c.rfc for c in class_metrics]),
         "avg_lcom": _safe_avg([c.lcom for c in class_metrics]),
-        "avg_revisions": _safe_avg([f.revisions for f in file_metrics]),
-        "avg_authors": _safe_avg([f.authors for f in file_metrics]),
     }
 
     with open(filepath, "w", newline="", encoding="utf-8") as f:

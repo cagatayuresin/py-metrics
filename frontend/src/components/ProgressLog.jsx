@@ -5,7 +5,6 @@ import { createProgressStream } from '../api'
 const STEPS = [
   { key: 'cloning', label: 'Cloning' },
   { key: 'analyzing', label: 'Metric Analysis' },
-  { key: 'git_analysis', label: 'Git History' },
   { key: 'generating_csv', label: 'CSV Generation' },
 ]
 

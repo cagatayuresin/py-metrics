@@ -1,6 +1,6 @@
 # Development
 
-The repo is a single Docker Compose stack with three independently-developable pieces: the FastAPI/Celery backend, the React/Vite frontend, and the dataset pipeline. Project verification is Docker-first: CI and local smoke tests use Compose rather than host virtualenvs or host `node_modules`.
+The repo is a single Docker Compose stack with three independently-developable pieces: the FastAPI/Celery backend, the React/Vite frontend, and the dataset pipeline. Runtime smoke tests use Compose. CI runs Ruff, Bandit, pytest, and the frontend production build on GitHub-hosted runners.
 
 ## Setup
 
@@ -8,7 +8,7 @@ The repo is a single Docker Compose stack with three independently-developable p
 git clone https://github.com/cagatayuresin/py-metrics.git
 cd py-metrics
 cp .env.example .env
-docker compose up -d              # brings the full stack up
+docker compose up -d --build      # brings the full stack up
 ```
 
 For quick syntax-only editor work you can still run tools locally, but Docker results are authoritative. Keep host `.venv` and `node_modules` out of the repo.
@@ -23,10 +23,14 @@ docker compose build frontend
 
 ```bash
 # Backend tests
-docker compose run --rm --no-deps backend pytest
+cd backend
+pip install -r requirements.txt
+pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
 # Frontend production build
-docker compose build frontend
+cd frontend
+npm ci
+npm run build
 
 # Full stack smoke test
 docker compose up -d --build
@@ -34,7 +38,7 @@ docker compose ps
 docker compose logs --tail=120 backend worker frontend
 ```
 
-CI runs the Docker build/test commands on every push (see [.github/workflows/ci.yml](https://github.com/cagatayuresin/py-metrics/blob/main/.github/workflows/ci.yml)).
+CI runs Ruff, Bandit, backend tests, and the frontend production build on every push (see [.github/workflows/ci.yml](https://github.com/cagatayuresin/py-metrics/blob/main/.github/workflows/ci.yml)). Image publishing is a separate GHCR workflow.
 
 ## Commit / PR workflow
 
@@ -50,21 +54,21 @@ Full details in [CONTRIBUTING.md](https://github.com/cagatayuresin/py-metrics/bl
 | Where | What |
 | --- | --- |
 | [backend/app/routers/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/routers) | HTTP route handlers (FastAPI). |
-| [backend/app/services/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/services) | Metric extractors (radon, pylint, pydriller), storage, cache, auth. |
+| [backend/app/services/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/services) | Metric extractors (radon, pylint, ruff, bandit), storage, cache, auth. |
 | [backend/app/tasks/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/tasks) | Celery entry point + `analysis_task` pipeline + `file_processor`. |
 | [backend/app/models/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/models) | SQLAlchemy models. |
 | [backend/app/schemas/](https://github.com/cagatayuresin/py-metrics/tree/main/backend/app/schemas) | Pydantic v2 request / response models. |
-| [frontend/src/pages/](https://github.com/cagatayuresin/py-metrics/tree/main/frontend/src/pages) | Top-level React pages (Home, History, AnalysisDetail, Compare, References, auth pages). |
+| [frontend/src/pages/](https://github.com/cagatayuresin/py-metrics/tree/main/frontend/src/pages) | Top-level React pages (Home, Processes, History, AnalysisDetail, Compare, References, auth pages). |
 | [frontend/src/components/](https://github.com/cagatayuresin/py-metrics/tree/main/frontend/src/components) | Reusable UI bits — charts, tables, forms. |
-| [dataset/](https://github.com/cagatayuresin/py-metrics/tree/main/dataset) | Kaggle dataset pipeline (build, validate, merge, notebooks). |
+| [dataset/](https://github.com/cagatayuresin/py-metrics/tree/main/dataset) | Dataset pipeline (`build.py`, `validate.py`, `merge.py`). |
 | [docs/](https://github.com/cagatayuresin/py-metrics/tree/main/docs) | This MkDocs site. |
 
 ## Releasing
 
 - Bump [`VERSION`](https://github.com/cagatayuresin/py-metrics/blob/main/VERSION), [`backend/app/__init__.py`](https://github.com/cagatayuresin/py-metrics/blob/main/backend/app/__init__.py), and [`frontend/package.json`](https://github.com/cagatayuresin/py-metrics/blob/main/frontend/package.json).
 - Add a `## [X.Y.Z] — YYYY-MM-DD` section to `CHANGELOG.md`.
-- Tag and push: `git tag v0.1.0 && git push --tags`.
-- `docker-publish.yml` pushes `ghcr.io/cagatayuresin/py-metrics-{backend,frontend}:X.Y.Z` when a `v*.*.*` tag is pushed or the workflow is run manually.
+- Tag and push: `git tag v1.1.0 && git push --tags`.
+- `ghcr.yml` pushes `ghcr.io/cagatayuresin/py-metrics-{backend,frontend}` when a `v*.*.*` tag is pushed or the workflow is run manually. A `v1.1.0` tag publishes `1.1.0`, `1.1`, and `latest`.
 
 ## Debugging tips
 

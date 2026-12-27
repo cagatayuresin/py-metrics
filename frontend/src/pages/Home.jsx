@@ -71,7 +71,7 @@ export default function Home() {
       })
 
       if (result.accepted > 0) {
-        setSuccess(`${result.accepted} repositories successfully added to the background queue. Check the History or Global Progress panel.`)
+        setSuccess(`${result.accepted} repositories successfully added to the background queue. Follow them on the Processes page.`)
         setBatchUrls('')
       }
       if (result.rejected > 0) {

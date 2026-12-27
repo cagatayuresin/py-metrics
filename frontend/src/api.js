@@ -48,7 +48,7 @@ export const createBatchAnalyses = (data) =>
 export const getAnalyses = (skip = 0, limit = 50, params = {}) =>
   api.get('/analyses', { params: { skip, limit, ...params } }).then((r) => r.data)
 
-export const getActiveProgress = (limit = 5) =>
+export const getActiveProgress = (limit = 20) =>
   api.get('/analyses/active-progress', { params: { limit } }).then((r) => r.data)
 
 export const getAnalysis = (id) =>

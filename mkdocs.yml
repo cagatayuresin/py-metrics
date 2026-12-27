@@ -34,6 +34,8 @@ theme:
       toggle:
         icon: material/weather-night
         name: Switch to light mode
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
   icon:
     repo: fontawesome/brands/github
 
@@ -68,7 +70,6 @@ nav:
   - API: api.md
   - Architecture: architecture.md
   - Metrics reference: metrics.md
-  - Metrik sözlüğü TR: metrics-tr.md
   - Dataset: dataset.md
   - Development: development.md
 

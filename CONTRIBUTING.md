@@ -67,18 +67,18 @@ Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
 # Backend
 cd backend
 ruff check .
-black --check .
-mypy app/                       # strict mode
-pytest --cov=app --cov-report=term-missing   # ≥ 70% coverage
+ruff format --check .
+bandit -r app -ll
+pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
 # Frontend
 cd frontend
-npm run lint
 npm run build
 ```
 
-CI runs the same gates plus Docker build and CodeQL. A PR cannot merge with
-failing gates.
+CI runs Ruff, Bandit, backend tests, the frontend production build, and CodeQL.
+Container images are published to GHCR by the GHCR workflow, not by CI.
+A PR cannot merge with failing gates.
 
 ### Adding a new metric
 
@@ -102,9 +102,8 @@ failing gates.
 
 ## Code style
 
-- **Python** — [Black](https://black.readthedocs.io) formatting, [Ruff](https://docs.astral.sh/ruff)
-  for linting (`E`, `F`, `W`, `I`), type hints on public functions, docstrings
-  for services and routers.
+- **Python** — [Ruff](https://docs.astral.sh/ruff) for linting and formatting,
+  type hints on public functions, docstrings for services and routers.
 - **JavaScript/JSX** — ESLint, 2-space indent, function components + hooks,
   no default exports except for pages/components.
 - **YAML / JSON** — 2-space indent.
@@ -115,12 +114,13 @@ If you want to add a repository to the curated Kaggle dataset, edit
 [`dataset/repos.yaml`](dataset/repos.yaml) with:
 
 ```yaml
-- url: https://github.com/pallets/click
-  category: devtools
-  pinned_commit: <40-char sha>   # for reproducibility
-  license: BSD-3-Clause
-  star_count_at_pick: 15000
-  note: "CLI framework — representative of small-surface-area libraries"
+repositories:
+  - url: https://github.com/pallets/click
+    ref: 2.32.3          # optional branch, tag, or commit SHA
+    category: devtools
+    license: BSD-3-Clause
+    star_count_at_pick: 15000
+    note: "CLI framework — representative of small-surface-area libraries"
 ```
 
 The repo must be **permissively licensed** (MIT, BSD, Apache-2.0) and have

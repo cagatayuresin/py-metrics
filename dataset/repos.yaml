@@ -1,0 +1,15 @@
+# Curated repositories for a PyMetrics dataset run.
+# Fill this list yourself. A pinned commit is optional: if `ref` is omitted,
+# the analyzer clones the default-branch snapshot and records the resolved SHA.
+#
+# Required fields: url
+# Optional fields: ref, category, license, star_count_at_pick, note
+#
+# Example:
+# - url: https://github.com/pallets/flask
+#   category: web
+#   license: BSD-3-Clause
+#   star_count_at_pick: 68000
+#   note: "WSGI microframework"
+
+repositories: []

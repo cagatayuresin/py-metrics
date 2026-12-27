@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, lazy, Suspense } from 'react'
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   IconFile, IconCode, IconFunction, IconDownload,
@@ -8,17 +8,46 @@ import {
 import { getAnalysis, getSummary, getFileMetrics, getClassMetrics, getFunctionMetrics, getDownloadUrl } from '../api'
 import MetricCard from '../components/MetricCard'
 import MetricsTable from '../components/MetricsTable'
+import GithubSourceLink from '../components/GithubSourceLink'
+import lazyWithRetry from '../lazyWithRetry'
 
-const DistributionChart = lazy(() => import('../components/DistributionChart'))
-const TrendChart = lazy(() => import('../components/TrendChart'))
-const MetricHeatmap = lazy(() => import('../components/MetricHeatmap'))
-const ScatterCCvsLOC = lazy(() => import('../components/ScatterCCvsLOC'))
-const QualityGate = lazy(() => import('../components/QualityGate'))
-const PdfReport = lazy(() => import('../components/PdfReport'))
-const ShareCard = lazy(() => import('../components/ShareCard'))
+const DistributionChart = lazyWithRetry(() => import('../components/DistributionChart'))
+const InsightsPanel = lazyWithRetry(() => import('../components/InsightsPanel'))
+const PdfReport = lazyWithRetry(() => import('../components/PdfReport'))
+const ShareCard = lazyWithRetry(() => import('../components/ShareCard'))
 
 function ChartFallback() {
   return <p style={{ color: 'var(--text-muted)' }}>Loading...</p>
+}
+
+function slugPart(value, fallback, maxLength = 80) {
+  const text = String(value || '')
+    .trim()
+    .replace(/\.git$/i, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .toLowerCase()
+  return ((text || fallback).slice(0, maxLength).replace(/^[._-]+|[._-]+$/g, '') || fallback)
+}
+
+function exportName(analysis, fileType) {
+  const match = String(analysis.created_at || '').match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/,
+  )
+  const stamp = match
+    ? `${match[1]}${match[2]}${match[3]}-${match[4]}${match[5]}${match[6]}`
+    : 'undated'
+  const ref = slugPart(analysis.branch || analysis.tag, 'default', 72)
+  const parts = [
+    slugPart(analysis.repo_name, 'repo', 72),
+    stamp,
+    `ref-${ref}`,
+    `a${analysis.id || 'x'}`,
+  ]
+  if (analysis.tag) parts.push(`label-${slugPart(analysis.tag, 'label', 48)}`)
+  if (analysis.commit_hash) parts.push(`sha-${slugPart(String(analysis.commit_hash).slice(0, 12), 'unknown', 12)}`)
+  const suffix = fileType === 'all' ? 'all.zip' : `${fileType}.csv`
+  return `${parts.join('__')}__${suffix}`
 }
 
 const FILE_COLS = [
@@ -40,11 +69,11 @@ const FILE_COLS = [
   { key: 'bugs_halstead', label: 'Hal. Bug' },
   { key: 'pylint_score', label: 'Pylint' },
   { key: 'pylint_errors', label: 'Errors' },
-  { key: 'revisions', label: 'Revisions' },
-  { key: 'authors', label: 'Authors' },
-  { key: 'age_days', label: 'Age (days)' },
+  { key: 'ruff_issues', label: 'Ruff' },
+  { key: 'bandit_high', label: 'Bandit High' },
   { key: 'imports_count', label: 'Imports' },
-  { key: 'fan_out', label: 'Fan-Out' }
+  { key: 'fan_out', label: 'Fan-Out' },
+  { key: 'fan_in', label: 'Fan-In' }
 ]
 
 const CLASS_COLS = [
@@ -97,6 +126,7 @@ export default function AnalysisDetail() {
 
   const [insightsData, setInsightsData] = useState([])
   const [insightsLoading, setInsightsLoading] = useState(false)
+  const [insightsError, setInsightsError] = useState('')
   const insightsRef = useRef(null)
 
   useEffect(() => {
@@ -139,6 +169,7 @@ export default function AnalysisDetail() {
     let cancelled = false
     const fetchAll = async () => {
       setInsightsLoading(true)
+      setInsightsError('')
       try {
         const total = analysis?.total_files ?? 0
         const perPage = 500
@@ -152,6 +183,10 @@ export default function AnalysisDetail() {
         if (!cancelled) setInsightsData(results)
       } catch (err) {
         console.error(err)
+        if (!cancelled) {
+          setInsightsData([])
+          setInsightsError(err.response?.data?.detail || err.message || 'Could not load file metrics.')
+        }
       } finally {
         if (!cancelled) setInsightsLoading(false)
       }
@@ -182,7 +217,38 @@ export default function AnalysisDetail() {
     return <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-muted)' }}>Analysis not found.</div>
   }
 
-  const columns = activeTab === 'files' ? FILE_COLS : activeTab === 'classes' ? CLASS_COLS : FUNC_COLS
+  const baseColumns = activeTab === 'files' ? FILE_COLS : activeTab === 'classes' ? CLASS_COLS : FUNC_COLS
+  const columns = baseColumns.map((column) => {
+    if (column.key === 'relative_path') {
+      return {
+        ...column,
+        render: (value, row) => (
+          <GithubSourceLink
+            analysis={analysis}
+            path={value}
+            startLine={row.start_line}
+            endLine={row.end_line}
+          />
+        ),
+      }
+    }
+    if (column.key === 'function_name' || column.key === 'class_name') {
+      return {
+        ...column,
+        render: (value, row) => (
+          <GithubSourceLink
+            analysis={analysis}
+            path={row.relative_path}
+            startLine={row.start_line}
+            endLine={row.end_line}
+          >
+            {value || '—'}
+          </GithubSourceLink>
+        ),
+      }
+    }
+    return column
+  })
 
   return (
     <div className="fade-in">
@@ -192,16 +258,22 @@ export default function AnalysisDetail() {
           <h1 className="title is-4" style={{ marginBottom: '0.25rem' }}>
             <span className="icon-text">
               <span className="icon" style={{ color: 'var(--py-yellow)' }}><IconBrandPython size={24} /></span>
-              <span>{analysis.repo_name}</span>
+              <GithubSourceLink analysis={analysis}>{analysis.repo_name}</GithubSourceLink>
             </span>
           </h1>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>
               <IconGitCommit size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-              Branch: <strong style={{ color: 'var(--text-primary)' }}>{analysis.branch}</strong>
+              Branch:{' '}
+              <GithubSourceLink analysis={analysis}>
+                <strong style={{ color: 'var(--text-primary)' }}>{analysis.branch}</strong>
+              </GithubSourceLink>
             </span>
             <span>
-              Commit: <code style={{ background: 'var(--bg-tertiary)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.75rem' }}>{analysis.commit_hash?.slice(0, 8)}</code>
+              Commit:{' '}
+              <GithubSourceLink analysis={analysis}>
+                <code style={{ background: 'var(--bg-tertiary)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.75rem' }}>{analysis.commit_hash?.slice(0, 8)}</code>
+              </GithubSourceLink>
             </span>
             <span>
               Duration: <strong style={{ color: 'var(--text-primary)' }}>{analysis.analysis_duration_sec ? `${analysis.analysis_duration_sec.toFixed(0)}s` : '\u2014'}</strong>
@@ -210,19 +282,19 @@ export default function AnalysisDetail() {
         </div>
 
         <div className="buttons are-small">
-          <a href={getDownloadUrl(id, 'file')} className="button is-light" download>
+          <a href={getDownloadUrl(id, 'file')} className="button is-light" download={exportName(analysis, 'file')}>
             <span className="icon"><IconDownload size={14} /></span>
             <span>File CSV</span>
           </a>
-          <a href={getDownloadUrl(id, 'class')} className="button is-light" download>
+          <a href={getDownloadUrl(id, 'class')} className="button is-light" download={exportName(analysis, 'class')}>
             <span className="icon"><IconDownload size={14} /></span>
             <span>Class CSV</span>
           </a>
-          <a href={getDownloadUrl(id, 'function')} className="button is-light" download>
+          <a href={getDownloadUrl(id, 'function')} className="button is-light" download={exportName(analysis, 'function')}>
             <span className="icon"><IconDownload size={14} /></span>
             <span>Func CSV</span>
           </a>
-          <a href={getDownloadUrl(id, 'all')} className="button is-primary" download>
+          <a href={getDownloadUrl(id, 'all')} className="button is-primary" download={exportName(analysis, 'all')}>
             <span className="icon"><IconFileZip size={14} /></span>
             <span>All (ZIP)</span>
           </a>
@@ -328,19 +400,12 @@ export default function AnalysisDetail() {
           <div ref={insightsRef} className="glass-card" style={{ padding: '1rem' }}>
             {insightsLoading ? (
               <p style={{ color: 'var(--text-muted)' }}>Loading insights…</p>
+            ) : insightsError ? (
+              <p style={{ color: 'var(--danger)' }}>{insightsError}</p>
             ) : insightsData.length === 0 ? (
               <p style={{ color: 'var(--text-muted)' }}>No file metrics available.</p>
             ) : (
-              <>
-                <div className="columns" style={{ marginBottom: '0.5rem' }}>
-                  <div className="column is-6"><TrendChart rows={insightsData} /></div>
-                  <div className="column is-6"><ScatterCCvsLOC rows={insightsData} /></div>
-                </div>
-                <MetricHeatmap rows={insightsData} topN={20} />
-                <div style={{ marginTop: '1rem' }}>
-                  <QualityGate rows={insightsData} />
-                </div>
-              </>
+              <InsightsPanel rows={insightsData} analysis={analysis} />
             )}
           </div>
         </Suspense>

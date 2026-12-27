@@ -2,47 +2,43 @@
 Dependency / coupling metrics extraction via AST analysis.
 Classifies imports as stdlib, third-party, or internal.
 """
+
+from __future__ import annotations
+
 import ast
-import sys
-import os
 import logging
-from typing import Optional
+import os
+import sys
 
 logger = logging.getLogger(__name__)
 
-# Python stdlib module names (3.10+)
 try:
     STDLIB_MODULES = sys.stdlib_module_names
 except AttributeError:
-    # Fallback for Python < 3.10
     import pkgutil
+
     STDLIB_MODULES = {m.name for m in pkgutil.iter_modules() if m.module_finder is not None}
-    # Add common ones
-    STDLIB_MODULES |= {
-        "os", "sys", "re", "json", "math", "datetime", "collections",
-        "itertools", "functools", "pathlib", "typing", "abc", "io",
-        "string", "textwrap", "unicodedata", "struct", "codecs",
-        "logging", "warnings", "contextlib", "copy", "pprint",
-        "enum", "dataclasses", "types", "inspect", "dis", "traceback",
-        "unittest", "doctest", "argparse", "optparse", "configparser",
-        "hashlib", "hmac", "secrets", "csv", "sqlite3", "xml",
-        "html", "urllib", "http", "email", "socket", "ssl",
-        "subprocess", "threading", "multiprocessing", "concurrent",
-        "asyncio", "signal", "mmap", "ctypes", "tempfile", "shutil",
-        "glob", "fnmatch", "stat", "fileinput", "pickle", "shelve",
-        "marshal", "dbm", "gzip", "bz2", "zipfile", "tarfile",
-        "zlib", "lzma", "queue", "heapq", "bisect", "array",
-        "_thread", "time", "sched", "calendar", "locale", "gettext",
-        "platform", "errno", "token", "tokenize", "ast", "compileall",
-        "pdb", "cProfile", "profile", "timeit", "webbrowser", "test",
-    }
+
+_PROJECT_MODULE_CACHE: dict[str, set[str]] = {}
+
+
+def module_name_from_path(relative_path: str) -> str:
+    """Convert a repo-relative Python path to a dotted module name."""
+    rel = relative_path.replace("\\", "/")
+    if rel.endswith("/__init__.py"):
+        rel = rel[: -len("/__init__.py")]
+    elif rel.endswith(".py"):
+        rel = rel[:-3]
+    if rel.startswith("src/"):
+        rel = rel[4:]
+    return rel.replace("/", ".")
 
 
 def extract_dependency_metrics(
     source_code: str,
     file_path: str,
     project_root: str,
-) -> Optional[dict]:
+) -> dict | None:
     """
     Extract dependency metrics by analyzing import statements.
     Classifies imports as stdlib, third_party, or internal.
@@ -53,14 +49,14 @@ def extract_dependency_metrics(
         return None
 
     try:
-        # Get list of project-internal module names
         project_modules = _get_project_modules(project_root)
 
         imports_count = 0
         stdlib = 0
         third_party = 0
         internal = 0
-        modules_used = set()
+        modules_used: set[str] = set()
+        imported_modules: list[str] = []
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -68,6 +64,7 @@ def extract_dependency_metrics(
                     imports_count += 1
                     module_name = alias.name.split(".")[0]
                     modules_used.add(module_name)
+                    imported_modules.append(alias.name)
                     category = _classify_import(module_name, project_modules)
                     if category == "stdlib":
                         stdlib += 1
@@ -77,10 +74,17 @@ def extract_dependency_metrics(
                         third_party += 1
 
             elif isinstance(node, ast.ImportFrom):
+                imports_count += 1
+                if node.level and node.level > 0:
+                    internal += 1
+                    module_name = node.module.split(".")[0] if node.module else "."
+                    modules_used.add(module_name)
+                    imported_modules.append(node.module or ".")
+                    continue
                 if node.module:
-                    imports_count += 1
                     module_name = node.module.split(".")[0]
                     modules_used.add(module_name)
+                    imported_modules.append(node.module)
                     category = _classify_import(module_name, project_modules)
                     if category == "stdlib":
                         stdlib += 1
@@ -95,40 +99,78 @@ def extract_dependency_metrics(
             "third_party_imports": third_party,
             "internal_imports": internal,
             "fan_out": len(modules_used),
+            "imported_modules": imported_modules,
         }
 
     except Exception as e:
-        logger.warning(f"Dependency metrics failed for {file_path}: {e}")
+        logger.warning("Dependency metrics failed for %s: %s", file_path, e)
         return None
 
 
+def compute_fan_in(file_imports: dict[str, list[str]]) -> dict[str, int]:
+    """Count how many analyzed files import each internal module path."""
+    module_to_path = {module_name_from_path(path): path for path in file_imports}
+    counts = {path: 0 for path in file_imports}
+
+    for source_path, imports in file_imports.items():
+        source_module = module_name_from_path(source_path)
+        seen_targets: set[str] = set()
+        for imported in imports:
+            target = imported
+            while target:
+                mapped = module_to_path.get(target)
+                if mapped and mapped != source_path and mapped not in seen_targets:
+                    counts[mapped] += 1
+                    seen_targets.add(mapped)
+                    break
+                if "." not in target:
+                    break
+                target = target.rsplit(".", 1)[0]
+            # Also match top-level package imports such as ``import flask``.
+            top = imported.split(".")[0]
+            mapped = module_to_path.get(top)
+            if mapped and mapped != source_path and mapped not in seen_targets:
+                counts[mapped] += 1
+                seen_targets.add(mapped)
+        _ = source_module
+    return counts
+
+
+def clear_project_module_cache() -> None:
+    _PROJECT_MODULE_CACHE.clear()
+
+
 def _classify_import(module_name: str, project_modules: set) -> str:
-    """Classify an import as stdlib, internal, or third_party."""
     if module_name in STDLIB_MODULES:
         return "stdlib"
-    elif module_name in project_modules:
+    if module_name in project_modules:
         return "internal"
-    else:
-        return "third_party"
+    return "third_party"
 
 
 def _get_project_modules(project_root: str) -> set:
-    """Get set of module names that belong to the project."""
-    modules = set()
+    cached = _PROJECT_MODULE_CACHE.get(project_root)
+    if cached is not None:
+        return cached
+
+    modules: set[str] = set()
     for root, dirs, files in os.walk(project_root):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
         rel = os.path.relpath(root, project_root)
 
-        # If this directory has __init__.py, it's a package
-        if "__init__.py" in files or rel == ".":
-            if rel != ".":
-                module_name = rel.replace(os.sep, ".").split(".")[0]
-                modules.add(module_name)
+        if ("__init__.py" in files or rel == ".") and rel != ".":
+            module_name = rel.replace(os.sep, ".").split(".")[0]
+            if module_name == "src":
+                continue
+            modules.add(module_name)
 
-        # Individual .py files at top level
-        if rel == ".":
+        if rel in {".", "src"}:
             for f in files:
                 if f.endswith(".py") and f != "__init__.py":
                     modules.add(f[:-3])
+            if rel == "src":
+                for dirname in dirs:
+                    modules.add(dirname)
 
+    _PROJECT_MODULE_CACHE[project_root] = modules
     return modules

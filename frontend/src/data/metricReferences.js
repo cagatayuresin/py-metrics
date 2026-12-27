@@ -3,15 +3,16 @@ const MCCABE_1976 = { label: 'McCabe 1976', url: 'https://doi.org/10.1109/TSE.19
 const HALSTEAD_1977 = { label: 'Halstead 1977', url: 'https://dl.acm.org/doi/book/10.5555/540137' }
 const MI_ORIGINAL = { label: 'Maintainability Index overview', url: 'https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning?view=vs-2022' }
 const CK_1994 = { label: 'Chidamber & Kemerer 1994', url: 'https://doi.org/10.1109/32.295895' }
-const PYDRILLER_DOCS = { label: 'PyDriller documentation', url: 'https://pydriller.readthedocs.io/' }
 const PYLINT_DOCS = { label: 'Pylint documentation', url: 'https://pylint.readthedocs.io/' }
+const RUFF_DOCS = { label: 'Ruff documentation', url: 'https://docs.astral.sh/ruff/' }
+const BANDIT_DOCS = { label: 'Bandit documentation', url: 'https://bandit.readthedocs.io/' }
 const PYTHON_AST = { label: 'Python ast module', url: 'https://docs.python.org/3/library/ast.html' }
 
 export const METRIC_REFERENCE_GROUPS = [
   {
     id: 'size',
     category: 'Size and Comment Density',
-    history: 'Line-count metrics are among the oldest software measures. They are simple, imperfect, and still useful as denominators: complexity per file, comments per LOC, churn per file, and maintainability trends all need a size baseline.',
+    history: 'Line-count metrics are among the oldest software measures. They are simple, imperfect, and still useful as denominators: complexity per file, comments per LOC, and maintainability trends all need a size baseline.',
     metrics: [
       {
         id: 'loc',
@@ -366,62 +367,6 @@ export const METRIC_REFERENCE_GROUPS = [
     ],
   },
   {
-    id: 'process',
-    category: 'Git Process Metrics',
-    history: 'Process metrics measure how code changes over time. In empirical software engineering, churn, age, and number of authors are common defect-risk features because they capture change pressure rather than static structure.',
-    metrics: [
-      {
-        id: 'age_days',
-        name: 'File Age',
-        short: 'Days since the file first appeared in history.',
-        definition: 'Computed from Git history when the clone is not shallow.',
-        interpretation: 'New files and very old active files can both be interesting depending on churn.',
-        useCases: ['Evolution analysis', 'Dataset process feature'],
-        references: [PYDRILLER_DOCS],
-      },
-      {
-        id: 'revisions',
-        aliases: ['avg_revisions'],
-        name: 'Revisions',
-        short: 'Commits that touched the file.',
-        definition: 'Counts file-level modifications in Git history.',
-        interpretation: 'Files changed many times deserve extra review, especially when also complex.',
-        useCases: ['Hotspot detection', 'Defect-risk features'],
-        references: [PYDRILLER_DOCS],
-      },
-      {
-        id: 'authors',
-        aliases: ['avg_authors'],
-        name: 'Author Count',
-        short: 'Distinct contributors who modified the file.',
-        definition: 'Counts unique authors, not identities in the exported dataset.',
-        interpretation: 'More authors can mean broader ownership or coordination cost.',
-        useCases: ['Ownership signal', 'Process metric modeling'],
-        references: [PYDRILLER_DOCS],
-      },
-      {
-        id: 'avg_loc_added',
-        aliases: ['code churn', 'churn'],
-        name: 'Average LOC Added',
-        short: 'Average added lines per file-touching commit.',
-        definition: 'Mean lines added across commits that touched the file.',
-        interpretation: 'High added churn plus high deleted churn often marks unstable code.',
-        useCases: ['Change-proneness', 'Hotspot detection'],
-        references: [PYDRILLER_DOCS],
-      },
-      {
-        id: 'avg_loc_deleted',
-        aliases: ['code churn deleted'],
-        name: 'Average LOC Deleted',
-        short: 'Average deleted lines per file-touching commit.',
-        definition: 'Mean lines deleted across commits that touched the file.',
-        interpretation: 'Deletion churn is useful for spotting unstable or frequently rewritten files.',
-        useCases: ['Change-proneness', 'Evolution analysis'],
-        references: [PYDRILLER_DOCS],
-      },
-    ],
-  },
-  {
     id: 'lint-deps',
     category: 'Pylint and Dependency Signals',
     history: 'Linters encode community style and correctness checks, while import metrics describe module dependencies. These features complement structural metrics: they often explain why a file is hard to change even when its CC is modest.',
@@ -517,6 +462,44 @@ export const METRIC_REFERENCE_GROUPS = [
         interpretation: 'High fan-out can signal orchestration code or excessive coupling.',
         useCases: ['Architecture hotspot detection', 'Coupling-aware review'],
         references: [PYTHON_AST],
+      },
+      {
+        id: 'fan_in',
+        name: 'Fan-In',
+        short: 'How many analyzed files import this module.',
+        definition: 'Counts other analyzed files that import this file as an internal module.',
+        interpretation: 'High fan-in marks shared modules whose changes can ripple widely.',
+        useCases: ['Shared-module review', 'Change-impact ranking'],
+        references: [PYTHON_AST],
+      },
+      {
+        id: 'ruff_issues',
+        aliases: ['avg_ruff_issues', 'total_ruff_issues'],
+        name: 'Ruff Issues',
+        short: 'Ruff findings for a file.',
+        definition: 'Counts Ruff diagnostics after a per-file `ruff check` run.',
+        interpretation: 'A fast lint signal that complements Pylint; inspect error vs warning counts.',
+        useCases: ['Lint triage', 'Quality gate input'],
+        references: [RUFF_DOCS],
+      },
+      {
+        id: 'bandit_high',
+        aliases: ['total_bandit_high'],
+        name: 'Bandit High Findings',
+        short: 'High-severity Bandit security findings.',
+        definition: 'Counts Bandit issues with HIGH severity in a file.',
+        interpretation: 'Non-zero values deserve a security review even when complexity is low.',
+        useCases: ['Security triage', 'Quality gate input'],
+        references: [BANDIT_DOCS],
+      },
+      {
+        id: 'maintainability_score',
+        name: 'Maintainability Score',
+        short: 'Project-level roll-up from 0 to 100.',
+        definition: 'Blends average MI, Pylint, Ruff issue density, and Bandit high findings.',
+        interpretation: 'Use it as a dataset KPI, then inspect the underlying families.',
+        useCases: ['Repo comparison', 'Overnight batch ranking'],
+        references: [RADON_DOCS, PYLINT_DOCS, RUFF_DOCS, BANDIT_DOCS],
       },
     ],
   },

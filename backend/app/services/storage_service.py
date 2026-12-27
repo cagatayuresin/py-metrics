@@ -2,10 +2,9 @@
 Storage service — S3-compatible (MinIO) object storage abstraction.
 Falls back to local filesystem when S3 is not configured.
 """
-import os
-import io
+
 import logging
-from typing import Optional
+import os
 
 import boto3
 from botocore.exceptions import ClientError
@@ -80,7 +79,7 @@ def upload_file(local_path: str, object_key: str) -> bool:
         return False
 
 
-def download_file(object_key: str) -> Optional[bytes]:
+def download_file(object_key: str) -> bytes | None:
     """
     Download a file from S3. Returns bytes or None.
     """
@@ -97,7 +96,7 @@ def download_file(object_key: str) -> Optional[bytes]:
         return None
 
 
-def generate_presigned_url(object_key: str, expires_in: int = 3600) -> Optional[str]:
+def generate_presigned_url(object_key: str, expires_in: int = 3600) -> str | None:
     """
     Generate a presigned download URL.
     Returns None if S3 is not configured.

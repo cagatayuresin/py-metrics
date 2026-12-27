@@ -1,17 +1,17 @@
 """
 Unit tests for radon_service — raw, CC, MI, and Halstead metrics extraction.
 """
-import pytest
+
 from app.services.radon_service import (
-    extract_raw_metrics,
-    extract_cc_metrics,
     extract_cc_for_functions,
-    extract_mi_metrics,
+    extract_cc_metrics,
     extract_halstead_metrics,
     extract_halstead_per_function,
+    extract_mi_metrics,
+    extract_raw_metrics,
 )
 
-SIMPLE_SOURCE = '''\
+SIMPLE_SOURCE = """\
 def add(a, b):
     return a + b
 
@@ -19,9 +19,9 @@ def greet(name):
     if name:
         return f"Hello, {name}!"
     return "Hello!"
-'''
+"""
 
-CLASS_SOURCE = '''\
+CLASS_SOURCE = """\
 class Calculator:
     def add(self, a, b):
         return a + b
@@ -30,12 +30,13 @@ class Calculator:
         if b == 0:
             raise ValueError("Cannot divide by zero")
         return a / b
-'''
+"""
 
 EMPTY_SOURCE = ""
 
 
 # ─── Raw Metrics ──────────────────────────────────────────────────────
+
 
 class TestRawMetrics:
     def test_basic_extraction(self):
@@ -62,6 +63,7 @@ class TestRawMetrics:
 
 
 # ─── Cyclomatic Complexity ────────────────────────────────────────────
+
 
 class TestCCMetrics:
     def test_simple_functions(self):
@@ -95,6 +97,7 @@ class TestCCMetrics:
 
 # ─── Maintainability Index ────────────────────────────────────────────
 
+
 class TestMIMetrics:
     def test_basic_mi(self):
         result = extract_mi_metrics(SIMPLE_SOURCE)
@@ -111,6 +114,7 @@ class TestMIMetrics:
 
 # ─── Halstead Metrics ─────────────────────────────────────────────────
 
+
 class TestHalsteadMetrics:
     def test_basic_halstead(self):
         result = extract_halstead_metrics(SIMPLE_SOURCE)
@@ -121,8 +125,7 @@ class TestHalsteadMetrics:
 
     def test_per_function_halstead(self):
         result = extract_halstead_per_function(SIMPLE_SOURCE)
-        assert isinstance(result, dict)
-        # May or may not have entries depending on radon version
-        for name, metrics in result.items():
-            assert "h1" in metrics
-            assert "volume" in metrics
+        assert "add" in result
+        assert "greet" in result
+        assert result["add"]["h1"] >= 1
+        assert result["add"]["volume"] > 0

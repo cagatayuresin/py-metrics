@@ -7,25 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Removed
 
-- **Dataset pipeline (`dataset/`).** Curated 60 pinned Python repos (`repos.yaml`), batch runner (`build.py`), schema + NaN validator, parquet/CSV merger, per-level auto-cards.
-- **Kaggle-ready documentation.** `DATA_DICTIONARY.md`, `schema.json` (JSON Schema Draft 2020-12), `PROVENANCE.md`, `LICENSE.md`, dataset `README.md`, `PUBLISH_TO_KAGGLE.md`.
-- **EDA notebooks.** `01_exploratory_analysis.ipynb` (14 descriptive cells) + `02_kaggle_getting_started.ipynb` starter template.
-- **CI/CD expansion.** `docker-publish.yml` (GHCR, semver tags, Trivy SARIF), `release.yml` (tag-driven), `codeql.yml`, `docs.yml` (MkDocs → Pages), `dataset-validate.yml`.
-- **MkDocs Material site** under `docs/` — installation, usage, API, architecture (Mermaid), metrics, dataset, development.
-- **Observability.** `X-Request-ID` middleware with contextvar propagation; dual text/JSON log formatter switched by `LOG_FORMAT`.
-- **OpenAPI polish.** Grouped tag descriptions + `Field(description=…, examples=…)` on every Pydantic schema.
-- **MinIO in the stack.** One-shot `minio-init` bootstraps the bucket; backend/worker wait on `service_completed_successfully`.
-- **Data bind-mount init.** `data-init` alpine container chowns `/data` to UID 1000 so non-root backend/worker can write on Windows/macOS.
-- **Shallow clone toggle** via `CLONE_SHALLOW` + `CLONE_DEPTH`. Shallow by default; falls back to full history when git metrics are needed.
-- **Frontend Insights tab** in `AnalysisDetail` — `TrendChart`, `MetricHeatmap`, `ScatterCCvsLOC`, `QualityGate`, plus one-click `PdfReport` and `ShareCard` exports.
-- **Preset demo repos** on Home (Flask, Requests, FastAPI, Typer, Rich) for faster onboarding.
+- Git-history metrics (`age_days`, `revisions`, `authors`, churn) are no longer collected or exported.
 
 ### Changed
 
-- Healthchecks for flower / frontend / worker corrected (port, IPv4 bind, `$HOSTNAME` expansion).
-- Frontend `package.json` version synced to `0.1.0` to match backend and `VERSION`.
+- Insights now explains how to read each chart and adds summary cards, rank distributions, and ranked file lists.
+- File, class, and function names open the analyzed GitHub file at the recorded commit. Function links include the measured line range.
+- CI runs backend tests and the frontend build on GitHub-hosted runners. Container images are published to GHCR by the GHCR workflow.
+- GHCR release tags use the numeric version (`1.1.0`) so they match `PYMETRICS_VERSION`.
+
+### Fixed
+
+- Opening a page or tab after a frontend rebuild no longer stops on the error screen when an old script chunk is gone. The app reloads once and picks up the new files.
+- Ruff runs with `--isolated`, so a repository config that this Ruff version cannot parse no longer drops the file scan.
+- Insights loads file metrics again. The tab requested 500 rows while the API rejected any page larger than 200.
+- CSV and ZIP downloads are named with repository, analysis date, branch, and commit.
+- Ruff now runs from the installed binary, so findings are counted instead of stored as zero.
+- Per-function Halstead metrics are stored. Radon returns each function as a name and report pair.
+- File, class, function, and summary CSVs include `branch` and `tag` next to the commit and analysis date.
+
+## [1.1.0] — 2026-12-27
+
+### Added
+
+- Snapshot-only clones, including pinned commit SHAs, with isolated `owner__repo__a{id}` checkout paths.
+- Ruff, Bandit, fan-in, declared dependency counts, and a project maintainability score.
+- Dataset pipeline skeleton: `repos.yaml`, `build.py`, `validate.py`, `merge.py`, dictionary, schema, provenance, and license.
+- Backend coverage gate of 80% in CI.
+- Dedicated Processes page, toast notifications, and History search/filter.
+- CI quality job for Ruff lint/format and Bandit.
+
+### Changed
+
+- Default Compose profile no longer publishes Redis or starts Flower/MinIO. Use `docker compose --profile full up` for those services.
+- Pinned Kombu 5.4.2 so Celery keeps working with the locked redis-py 5.2.1 client.
+- Pylint extraction now reads the score from text output, because Pylint 3 JSON mode omits it.
+- GitHub Pages documentation is English-only.
+- Documentation under `docs/` for installation, usage, API, architecture, metrics, dataset, and development.
+- Observability via `X-Request-ID` middleware and optional JSON logs.
+- Optional MinIO profile and `data-init` bind-mount permission helper.
+- Frontend Insights tab with heatmap, quality gate, PDF, and share-card exports.
+- Preset demo repos on Home (Flask, Requests, FastAPI, Typer, Rich).
+- UI palette, logo, and light/dark themes now use navy, mint, sand, and cream.
+- Background analysis progress no longer overlays History actions.
 
 ## [0.1.0] — 2026-04-23
 
@@ -72,5 +98,6 @@ Initial public release.
 - Only `bar` charts are wired into the dashboard; trend/heatmap/scatter land in 0.2.0.
 - TypeScript migration and automated frontend tests are not yet in place.
 
-[Unreleased]: https://github.com/cagatayuresin/py-metrics/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cagatayuresin/py-metrics/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/cagatayuresin/py-metrics/compare/v0.1.0...v1.1.0
 [0.1.0]: https://github.com/cagatayuresin/py-metrics/releases/tag/v0.1.0

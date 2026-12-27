@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cagatayuresin.github.io/py-metrics/dataset/schema.json",
+  "title": "PyMetrics dataset tables",
+  "type": "object",
+  "required": ["file", "class", "function", "summary"],
+  "properties": {
+    "file": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repo_url", "repo_name", "relative_path", "granularity"],
+        "properties": {
+          "repo_url": { "type": "string" },
+          "repo_name": { "type": "string" },
+          "commit_hash": { "type": "string" },
+          "relative_path": { "type": "string" },
+          "granularity": { "const": "file" },
+          "loc": { "type": ["integer", "null"] },
+          "mi_score": { "type": ["number", "null"] },
+          "ruff_issues": { "type": ["integer", "null"] },
+          "bandit_high": { "type": ["integer", "null"] },
+          "fan_in": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "class": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repo_url", "relative_path", "class_name", "granularity"],
+        "properties": {
+          "class_name": { "type": "string" },
+          "granularity": { "const": "class" },
+          "wmc": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "function": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repo_url", "relative_path", "function_name", "granularity"],
+        "properties": {
+          "function_name": { "type": "string" },
+          "granularity": { "const": "function" },
+          "cc": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repo_url", "repo_name", "total_files"],
+        "properties": {
+          "total_files": { "type": "integer" },
+          "maintainability_score": { "type": ["number", "null"] },
+          "declared_dependencies": { "type": ["integer", "null"] }
+        }
+      }
+    }
+  }
+}

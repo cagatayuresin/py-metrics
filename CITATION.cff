@@ -28,8 +28,8 @@ keywords:
   - ml-dataset
   - software-engineering-research
 license: MIT
-version: "0.1.0"
-date-released: "2026-04-23"
+version: "1.1.0"
+date-released: "2026-12-27"
 preferred-citation:
   type: software
   title: "PyMetrics: A Python Software Metrics Extraction Platform"
@@ -37,5 +37,5 @@ preferred-citation:
     - given-names: "Cagatay"
       family-names: "Uresin"
   year: 2026
-  version: "0.1.0"
+  version: "1.1.0"
   url: "https://github.com/cagatayuresin/py-metrics"

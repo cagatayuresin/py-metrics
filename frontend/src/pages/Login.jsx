@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { IconLogin, IconBrandPython } from '@tabler/icons-react'
+import { IconLogin } from '@tabler/icons-react'
 import { useAuth } from '../context/AuthContext'
+import Logo from '../components/Logo'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -29,7 +30,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
-          <IconBrandPython size={40} stroke={1.5} />
+          <Logo size={48} />
           <h1>PyMetrics</h1>
           <p>Sign in to your account</p>
         </div>

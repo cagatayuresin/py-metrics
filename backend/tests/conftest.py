@@ -2,11 +2,12 @@
 Backend test suite — conftest with test fixtures.
 Uses an in-memory SQLite database for isolated testing.
 """
+
 import os
-import pytest
+
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 # Override settings before importing app
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite://"
@@ -18,10 +19,13 @@ os.environ["DB_DIR"] = "/tmp/test_db"
 # Disable S3 in tests — real MinIO would hijack the "file not on disk" path
 # by returning a presigned 307 redirect instead of the expected 404.
 os.environ["S3_ENDPOINT_URL"] = ""
+os.environ["PIP_AUDIT_ENABLED"] = "false"
+os.environ["PYLINT_ENABLED"] = "false"
+os.environ["RUFF_ENABLED"] = "true"
+os.environ["BANDIT_ENABLED"] = "true"
 
 from app.database import Base, get_db
 from app.main import app
-
 
 # In-memory async engine for tests
 test_engine = create_async_engine("sqlite+aiosqlite://", connect_args={"check_same_thread": False})

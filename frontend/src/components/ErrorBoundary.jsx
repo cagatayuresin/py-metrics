@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react'
+import { isChunkLoadError, reloadOnceForStaleChunk } from '../lazyWithRetry'
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -13,9 +14,14 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught:', error, errorInfo)
+    if (isChunkLoadError(error)) reloadOnceForStaleChunk()
   }
 
   handleReset = () => {
+    if (isChunkLoadError(this.state.error)) {
+      window.location.reload()
+      return
+    }
     this.setState({ hasError: false, error: null })
   }
 

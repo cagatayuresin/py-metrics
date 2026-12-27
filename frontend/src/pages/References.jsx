@@ -3,7 +3,6 @@ import {
   IconBook,
   IconBrain,
   IconCode,
-  IconGitCommit,
   IconList,
   IconExternalLink,
   IconShieldCheck,
@@ -15,7 +14,6 @@ const GROUP_ICONS = {
   complexity: IconBrain,
   halstead: IconBook,
   ck: IconCode,
-  process: IconGitCommit,
   'lint-deps': IconShieldCheck,
 }
 

@@ -70,7 +70,6 @@ export default function Compare() {
     { label: 'Avg CBO', key: 'cbo', fromSummary: true },
     { label: 'Avg RFC', key: 'rfc', fromSummary: true },
     { label: 'Avg LCOM', key: 'lcom', fromSummary: true },
-    { label: 'Avg Revisions', key: 'revisions', fromSummary: true },
   ]
 
   const getCompareValue = (summary, row) => {
